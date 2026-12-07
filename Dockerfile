@@ -26,15 +26,15 @@ RUN mkdir -p /root/.julia/environments/v1.13
 COPY Project.toml /root/.julia/environments/v1.13/Project.toml
 RUN . /julia_cpu_target.sh && julia --color=yes -e 'using Pkg; Pkg.add([ \
         "BenchmarkTools", \
-        "CairoMakie", \
         "ChunkSplitters", \
         "KernelAbstractions", \
+        "Measurements", \
         "OhMyThreads", \
         "Pluto", \
         "PlutoTeachingTools", \
         "PlutoUI", \
         "ProfileCanvas", \
-        "ThreadPinning", \
+        "Unitful", \
     ]); Pkg.precompile()'
 
 # Copy notebooks

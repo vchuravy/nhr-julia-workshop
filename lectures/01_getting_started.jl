@@ -16,55 +16,270 @@
 using Markdown
 using InteractiveUtils
 
-# ╔═╡ 4993fb2c-e351-11f1-9adc-e3e4ae35addd
+# This Pluto notebook uses @bind for interactivity. When running this notebook outside of Pluto, the following 'mock version' of @bind gives bound variables a default value (instead of an error).
+macro bind(def, element)
+    #! format: off
+    return quote
+        local iv = try Base.loaded_modules[Base.PkgId(Base.UUID("6e696c72-6542-2067-7265-42206c756150"), "AbstractPlutoDingetjes")].Bonds.initial_value catch; b -> missing; end
+        local el = $(esc(element))
+        global $(esc(def)) = Core.applicable(Base.get, el) ? Base.get(el) : iv(el)
+        el
+    end
+    #! format: on
+end
+
+# ╔═╡ ac171eaa-e4be-11f1-8f64-c97ecc5f27ed
 using PlutoUI, PlutoTeachingTools
 
-# ╔═╡ 4993faf8-e351-11f1-9185-bf62d4989a42
+# ╔═╡ ac167c34-e4be-11f1-a8c9-63d84e10742f
 md"""
 # 1. Getting started
 
 Why Julia? Installing Julia, the REPL, packages and environments, and working with Pluto notebooks.
 """
 
-# ╔═╡ 4993fb36-e351-11f1-b24b-e39fb54198b8
+# ╔═╡ ac178618-e4be-11f1-876d-37d54238794b
 PlutoUI.TableOfContents(; depth = 3)
 
-# ╔═╡ 4993fb40-e351-11f1-99d5-d56a1a3674ca
+# ╔═╡ ac17864a-e4be-11f1-9edf-6b263b941142
 ChooseDisplayMode()
 
-# ╔═╡ 4993fb40-e351-11f1-a956-9342effa7e4a
+# ╔═╡ ac178688-e4be-11f1-80e4-495c143e0ef2
 md"""
-## Why Julia?
+## What's Julia? 🟢 🟣 🔴
 
-!!! warning "🚧 Under construction"
+Julia is a modern, dynamic, general-purpose, **compiled** programming language.
+
+- It's interactive ("like Python"): use it in a REPL or in notebooks, like Jupyter (it's the "Ju") or Pluto (this one 🎈).
+- The runtime includes a just-in-time (JIT) compiler and a garbage collector (GC) for automatic memory management.
+- It is mainly used for technical computing, and fills a gap in the landscape of languages for numerical computing.
+- Its main paradigm is **multiple dispatch**: what a function does depends on the types of _all_ its arguments (lecture 3).
 """
 
-# ╔═╡ 4993fb4a-e351-11f1-8a76-af19d8aef3e5
+# ╔═╡ ac1786c4-e4be-11f1-a3ac-ef4b9e863b6f
+md"""
+## Why Julia? 😍
+
+* Explorable and understandable
+* Composability thanks to multiple dispatch
+* User-defined types are as fast and compact as built-ins
+* Code that is close to the mathematics
+* No need to switch languages for performance...
+* ...but you can still call C and Fortran libraries through a simple foreign function interface
+* MIT licensed: free and open source
+"""
+
+# ╔═╡ ac17870a-e4be-11f1-a1ce-a58a840bcdbe
+md"""
+## The two-language problem
+
+You prototype in one language (high-level, dynamic), but performance forces you to rewrite in another (low-level, static):
+
+- for convenience, a scripting language (Python, R, MATLAB, ...)
+- for the hard parts, a systems language (C, C++, Fortran)
+
+This is pragmatic, but it has drawbacks:
+
+- the hard parts are exactly where you would want the easier language;
+- it builds a wall between *users* and *developers* of a code;
+- the "sandwich problem": crossing the layers between user and system code is expensive;
+- no optimisation across the language boundary.
+
+In Julia, the high-level and the low-level code are **the same language**:
+"""
+
+# ╔═╡ ac178764-e4be-11f1-b989-8b30281876bc
+TwoColumn(
+md"""
+**High-level**
+```julia
+A = rand(64, 64)
+B = rand(64, 64)
+
+C = A .+ B
+```
+""",
+md"""
+**Low-level**
+```julia
+function matadd!(C, A, B)
+    size(C) == size(A) == size(B) ||
+        throw(DimensionMismatch())
+    m, n = size(A)
+    @inbounds for j in 1:n
+        @simd for i in 1:m
+            C[i, j] = A[i, j] + B[i, j]
+        end
+    end
+    return C
+end
+```
+""")
+
+# ╔═╡ ac178780-e4be-11f1-bac9-bdac86add623
+md"""
+## A first taste
+
+The Mandelbrot iteration ``z_{n+1} = z_n^2 + c``: count how many steps it takes until ``|z| > 2``.
+"""
+
+# ╔═╡ ac1787b2-e4be-11f1-8871-5db6ab9d2f26
+function mandel(z)
+    c = z
+    maxiter = 80
+    for n in 1:maxiter
+        if abs(z) > 2
+            return n - 1
+        end
+        z = z^2 + c
+    end
+    return maxiter
+end
+
+# ╔═╡ ac1787c8-e4be-11f1-93d3-bf4fe42c4854
+mandel(complex(0.3, -0.6))
+
+# ╔═╡ ac1787e6-e4be-11f1-8b5f-033d6bc06923
+md"""
+Move the sliders and see the result update (this needs a running Pluto; on the static web page the sliders do nothing):
+
+Real part: $(@bind x_re Slider(-2:0.01:1; default = 0.3, show_value = true))
+
+Imaginary part: $(@bind x_im Slider(-1:0.01:1; default = -0.6, show_value = true))
+"""
+
+# ╔═╡ ac1787fa-e4be-11f1-81fc-f3209dd02680
+mandel(complex(x_re, x_im))
+
+# ╔═╡ ac178840-e4be-11f1-a448-c78e0f120eaf
 md"""
 ## Installing Julia with juliaup
 
-!!! warning "🚧 Under construction"
+Use [juliaup](https://github.com/JuliaLang/juliaup), the official installer and version manager:
+
+- Windows: `winget install --name Julia --id 9NJNWW8PVKMN -e -s msstore`
+- macOS and Linux: `curl -fsSL https://install.julialang.org | sh`
+
+```shell
+juliaup status        # which versions are installed
+juliaup update        # update to the newest release
+juliaup add lts       # also install the long-term support version (1.10)
+julia +lts            # start a specific version
+```
+
+!!! tip "Avoid"
+    The `julia` from your Linux distribution's package manager: it is often old or built differently.
+
+!!! info "On a cluster"
+    Many HPC centres offer Julia as a module. juliaup also works in your home directory. More on this in lecture 5.
 """
 
-# ╔═╡ 4993fb54-e351-11f1-8314-fb313f51c7ba
+# ╔═╡ ac178888-e4be-11f1-a8c7-c7b0cfe01cfa
 md"""
 ## The REPL and its modes
 
-!!! warning "🚧 Under construction"
+Start `julia` in a terminal. The **R**ead-**E**val-**P**rint-**L**oop has several modes, selected by the first key you type:
+
+| Key | Mode | Prompt | Use |
+|:--|:--|:--|:--|
+| | Julia | `julia>` | evaluate code |
+| `?` | Help | `help?>` | documentation, e.g. `?sum` |
+| `]` | Pkg | `(@v1.13) pkg>` | install and manage packages |
+| `;` | Shell | `shell>` | run a shell command |
+
+Press **Backspace** to go back to the Julia mode.
+
+Some more tips:
+
+- **Tab** completes names, and turns `\alpha` into `α`.
+- `ans` holds the last result.
+- The up arrow searches the history for lines that start with what you typed.
 """
 
-# ╔═╡ 4993fb5e-e351-11f1-8299-0fc6ed0798dd
+# ╔═╡ ac1788cc-e4be-11f1-b4a8-a748db4fde2e
 md"""
 ## Packages and environments
 
-!!! warning "🚧 Under construction"
+An **environment** is a folder with two files:
+
+- `Project.toml`: the packages you depend on directly, and the versions you are compatible with.
+- `Manifest.toml`: an automatically generated **record** of the exact versions of *all* packages (also the indirect ones).
+
+```
+julia> ]
+(@v1.13) pkg> activate .              # use the environment in the current folder
+(myproject) pkg> add BenchmarkTools   # add a package to it
+(myproject) pkg> status               # what is installed
+(myproject) pkg> update               # get newer versions within the compat bounds
+(myproject) pkg> instantiate          # install exactly what the Manifest says
+```
+
+The same from code: `import Pkg; Pkg.activate("."); Pkg.add("BenchmarkTools")`.
+
+!!! tip "Reproducibility"
+    Commit `Project.toml` and `Manifest.toml` together with your code.
+    With the same Julia version, `instantiate` gives your colleague (or you, in a year) exactly the same packages.
 """
 
-# ╔═╡ 4993fb5e-e351-11f1-a0f2-8df7d01c4694
+# ╔═╡ ac178908-e4be-11f1-80a9-cbe0646f3c03
+md"""
+### What is in a `Project.toml`?
+
+```toml
+[deps]
+BenchmarkTools = "6e4b80f9-dd63-53aa-95a3-0cdb28fa8baf"
+
+[compat]
+BenchmarkTools = "1.6"
+julia = "1.10"
+```
+
+- `[deps]` maps package names to unique identifiers (UUIDs).
+- `[compat]` uses [semantic versioning](https://semver.org/): `"1.6"` means any version in ``[1.6.0, 2.0.0)``.
+
+Packages that need compiled libraries (HDF5, FFTW, MPI, ...) get **prebuilt binaries** through the package manager (built with [BinaryBuilder](https://binarybuilder.org/)). You do not need a compiler, `make` or a system library.
+"""
+
+# ╔═╡ ac17891a-e4be-11f1-8be2-1d13d9a64d24
+Base.active_project()
+
+# ╔═╡ ac178958-e4be-11f1-814f-8960e3c0895f
 md"""
 ## Working with Pluto notebooks
 
-!!! warning "🚧 Under construction"
+Pluto is a **reactive** notebook: when you change a cell, all cells that depend on it run again. There is no hidden state, and the order of cells on the page does not matter.
+
+```
+julia> ]
+(@v1.13) pkg> add Pluto
+julia> using Pluto
+julia> Pluto.run()
+```
+
+In this workshop, open a notebook with **"Edit or run this notebook"** at the top right of the web page, or paste its URL into Pluto's "Open a notebook" box.
+
+Some rules:
+
+- A variable can only be defined in one cell.
+- One expression per cell. Use `begin ... end` (or `let ... end`) to group several lines.
+- `Shift + Enter` runs a cell, `Ctrl + Enter` runs it and adds a new cell below.
+"""
+
+# ╔═╡ ac17896c-e4be-11f1-9d5c-3126dc574874
+a = 3
+
+# ╔═╡ ac178980-e4be-11f1-9677-3fe593c700f0
+b = a^2 + 1
+
+# ╔═╡ ac17d0c0-e4be-11f1-bb58-479502367f09
+md"""
+Change `a` above and `b` updates. Pluto also has a **built-in package manager**: `using SomePackage` in a cell installs it, and the exact versions are saved *inside the notebook file*. Open a notebook file in a text editor and look at the end!
+
+!!! info "Resources"
+    - [Modern Julia Workflows](https://modernjuliaworkflows.org/): a guide to the tools
+    - [Julia documentation](https://docs.julialang.org)
+    - [Julia Discourse](https://discourse.julialang.org): ask questions
+    - [Pluto.jl](https://plutojl.org)
 """
 
 # ╔═╡ 00000000-0000-0000-0000-000000000001
@@ -420,14 +635,27 @@ uuid = "23338594-aafe-5451-b93e-139f81909106"
 """
 
 # ╔═╡ Cell order:
-# ╠═4993faf8-e351-11f1-9185-bf62d4989a42
-# ╠═4993fb2c-e351-11f1-9adc-e3e4ae35addd
-# ╠═4993fb36-e351-11f1-b24b-e39fb54198b8
-# ╠═4993fb40-e351-11f1-99d5-d56a1a3674ca
-# ╠═4993fb40-e351-11f1-a956-9342effa7e4a
-# ╠═4993fb4a-e351-11f1-8a76-af19d8aef3e5
-# ╠═4993fb54-e351-11f1-8314-fb313f51c7ba
-# ╠═4993fb5e-e351-11f1-8299-0fc6ed0798dd
-# ╠═4993fb5e-e351-11f1-a0f2-8df7d01c4694
+# ╟─ac167c34-e4be-11f1-a8c9-63d84e10742f
+# ╠═ac171eaa-e4be-11f1-8f64-c97ecc5f27ed
+# ╟─ac178618-e4be-11f1-876d-37d54238794b
+# ╟─ac17864a-e4be-11f1-9edf-6b263b941142
+# ╟─ac178688-e4be-11f1-80e4-495c143e0ef2
+# ╟─ac1786c4-e4be-11f1-a3ac-ef4b9e863b6f
+# ╟─ac17870a-e4be-11f1-a1ce-a58a840bcdbe
+# ╟─ac178764-e4be-11f1-b989-8b30281876bc
+# ╟─ac178780-e4be-11f1-bac9-bdac86add623
+# ╠═ac1787b2-e4be-11f1-8871-5db6ab9d2f26
+# ╠═ac1787c8-e4be-11f1-93d3-bf4fe42c4854
+# ╟─ac1787e6-e4be-11f1-8b5f-033d6bc06923
+# ╠═ac1787fa-e4be-11f1-81fc-f3209dd02680
+# ╟─ac178840-e4be-11f1-a448-c78e0f120eaf
+# ╟─ac178888-e4be-11f1-a8c7-c7b0cfe01cfa
+# ╟─ac1788cc-e4be-11f1-b4a8-a748db4fde2e
+# ╟─ac178908-e4be-11f1-80a9-cbe0646f3c03
+# ╠═ac17891a-e4be-11f1-8be2-1d13d9a64d24
+# ╟─ac178958-e4be-11f1-814f-8960e3c0895f
+# ╠═ac17896c-e4be-11f1-9d5c-3126dc574874
+# ╠═ac178980-e4be-11f1-9677-3fe593c700f0
+# ╟─ac17d0c0-e4be-11f1-bb58-479502367f09
 # ╟─00000000-0000-0000-0000-000000000001
 # ╟─00000000-0000-0000-0000-000000000002

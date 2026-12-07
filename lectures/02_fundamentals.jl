@@ -16,62 +16,226 @@
 using Markdown
 using InteractiveUtils
 
-# ╔═╡ 49b104ce-e351-11f1-9b6d-1966fcfda641
+# ╔═╡ 92bc6e64-e4bf-11f1-9e72-9db33319caa6
 using PlutoUI, PlutoTeachingTools
 
-# ╔═╡ 49b104b0-e351-11f1-b756-d5d594ff3d18
+# ╔═╡ 92bbb208-e4bf-11f1-9731-67777caf5003
 md"""
 # 2. Language fundamentals
 
-Variables, types, functions, control flow, arrays and broadcasting.
+Types, functions, control flow, arrays and structs: the parts of Julia you need to read and write everyday code.
 """
 
-# ╔═╡ 49b104d8-e351-11f1-9d46-e71adccf1327
+# ╔═╡ 92bd20fa-e4bf-11f1-8780-6be978098c54
 PlutoUI.TableOfContents(; depth = 3)
 
-# ╔═╡ 49b104e2-e351-11f1-9794-dd37bc6e8ce8
+# ╔═╡ 92bd2142-e4bf-11f1-b8e6-71d33be2440f
 ChooseDisplayMode()
 
-# ╔═╡ 49b104ec-e351-11f1-9551-d76b14c03718
+# ╔═╡ 92bd2188-e4bf-11f1-8d29-111ff7c4a72d
 md"""
-## Variables and basic types
+## Values and types
 
-!!! warning "🚧 Under construction"
+Julia is **dynamically typed**: variables do not need type declarations.
+But every *value* has a concrete type, and you can ask for it with `typeof`.
+
+Integer division is `÷` (type `\div` then Tab), `/` always gives a floating-point number.
 """
 
-# ╔═╡ 49b104ec-e351-11f1-88fb-a3c227612bc0
+# ╔═╡ 92bd21b0-e4bf-11f1-90bc-47458c99fd84
+1 + 2, 3 * 4, 10 / 3, 10 ÷ 3, 2^10, sqrt(2)
+
+# ╔═╡ 92bd21d0-e4bf-11f1-b5b4-71d5ece4fb97
+typeof(1), typeof(1.0), typeof("hello"), typeof(true), typeof(1 + 2im)
+
+# ╔═╡ 92bd21fe-e4bf-11f1-ab34-59ca89863f79
+md"""
+### Strings and Unicode
+
+- Strings use double quotes; values are interpolated into them with a dollar sign and parentheses (see below).
+- Concatenation is `*`, repetition is `^`.
+- Identifiers can use Unicode, so code can look like the maths on paper.
+  In the REPL, Pluto and VS Code type `\alpha` and press Tab to get `α`.
+"""
+
+# ╔═╡ 92bd221e-e4bf-11f1-a3f8-f5001ca431fb
+let
+	name = "Julia"
+	α = 0.01
+	"Hello, $(name)! α = $(α), 1 + 1 = $(1 + 1)" * "!"^3
+end
+
+# ╔═╡ 92bd2246-e4bf-11f1-a33e-a7ab9a33afeb
 md"""
 ## Functions
 
-!!! warning "🚧 Under construction"
+There are three common ways to write a function:
 """
 
-# ╔═╡ 49b104f6-e351-11f1-9314-a7b894516c69
+# ╔═╡ 92bd226e-e4bf-11f1-aa60-ff62accdb87a
+begin
+	# Long form
+	function greet(name)
+		return "Hello, $(name)!"
+	end
+
+	# Short form, for one-liners
+	square(x) = x^2
+end
+
+# ╔═╡ 92bd228c-e4bf-11f1-a839-a955c7cd1397
+greet("NHR"), square(5), square(1.5)
+
+# ╔═╡ 92bd22aa-e4bf-11f1-8f20-d3a1511a9fef
+# Anonymous functions are handy as arguments to other functions
+map(x -> x^3, 1:5)
+
+# ╔═╡ 92bd22d4-e4bf-11f1-a07f-d5860e5a9d6f
+md"""
+### Positional and keyword arguments
+
+Arguments after the `;` are **keyword arguments**: they are passed by name and can come in any order.
+Both kinds can have default values.
+"""
+
+# ╔═╡ 92bd22fa-e4bf-11f1-b130-1faf69e86ec8
+begin
+	function power(x, n = 2; verbose = false)
+		verbose && println("computing $(x)^$(n)")
+		return x^n
+	end
+	power(3), power(2, 10), power(2, 10; verbose = true)
+end
+
+# ╔═╡ 92bd2340-e4bf-11f1-8513-855b7c29fd2c
 md"""
 ## Control flow
 
-!!! warning "🚧 Under construction"
+`if`/`elseif`/`else`, `for` and `while` work as you would expect. Blocks end with `end`; indentation does not matter.
+
+As an example, the **Newton method** finds a zero of a function ``f`` by repeatedly following the tangent line:
+
+```math
+x_{k+1} = x_k - \frac{f(x_k)}{f'(x_k)}
+```
 """
 
-# ╔═╡ 49b10500-e351-11f1-b0f9-8d8fe13d7666
+# ╔═╡ 92bd2372-e4bf-11f1-9079-67a125901cbe
+function newton(f, df, x; tol = 1e-12, maxiter = 50)
+	for i in 1:maxiter
+		step = f(x) / df(x)
+		x -= step
+		if abs(step) < tol
+			return x
+		end
+	end
+	error("Newton did not converge after $(maxiter) iterations")
+end
+
+# ╔═╡ 92bd2390-e4bf-11f1-b58f-17b776cbbc0f
+# Solve x² - 2 = 0, i.e. compute √2. Functions are passed like any other value.
+newton(x -> x^2 - 2, x -> 2x, 1.0), sqrt(2)
+
+# ╔═╡ 92bd23b8-e4bf-11f1-aa4f-05cdf774b04c
 md"""
 ## Arrays
 
-!!! warning "🚧 Under construction"
+- Indices start at **1**, the last element is `end`.
+- Matrices are written row by row; `;` separates rows. They are stored **column-major** (like Fortran and MATLAB).
 """
 
-# ╔═╡ 49b10500-e351-11f1-9c32-1beaefe4d57e
+# ╔═╡ 92bd23e0-e4bf-11f1-a475-373731c36de9
+begin
+	v = [1, 2, 3, 4, 5]
+	M = [1 2 3;
+	     4 5 6]
+	v[1], v[end], v[2:3], M[2, 3], size(M)
+end
+
+# ╔═╡ 92bd2408-e4bf-11f1-8db2-a33fd0b2d686
 md"""
-## Broadcasting and comprehensions
+### Broadcasting: the dot
 
-!!! warning "🚧 Under construction"
+Put a `.` after a function name (or before an operator) to apply it **element-wise**.
+This works for *every* function, including your own, and fused dot expressions run as one loop without temporary arrays.
 """
 
-# ╔═╡ 49b1050a-e351-11f1-8462-b143209df2d5
+# ╔═╡ 92bd2426-e4bf-11f1-9852-b5e83be6afd7
+v .^ 2, square.(v), sin.(v) .+ 1
+
+# ╔═╡ 92bd2444-e4bf-11f1-9fc9-7b781fb5ff04
+md"""
+### Comprehensions and higher-order functions
+
+A comprehension builds an array from a loop expression.
+Functions such as `map`, `filter` and `sum` take other functions as arguments.
+"""
+
+# ╔═╡ 92bd2458-e4bf-11f1-bcad-8f2e34618d30
+[x^2 for x in 1:10 if isodd(x)]
+
+# ╔═╡ 92bd2476-e4bf-11f1-b5d9-ed19ba9ffd2e
+filter(iseven, v), sum(x -> x^2, 1:100)
+
+# ╔═╡ 92bd2494-e4bf-11f1-950b-552e305d9e8b
 md"""
 ## Structs
 
-!!! warning "🚧 Under construction"
+A `struct` groups named fields into a new type. Structs are **immutable**: once created, their fields cannot change.
+That lets the compiler store them efficiently, much like a number.
+"""
+
+# ╔═╡ 92bd24bc-e4bf-11f1-a38f-c1fff0722478
+begin
+	struct Particle
+		position::Float64
+		velocity::Float64
+	end
+	p = Particle(0.0, 2.5)
+	p.position, p.velocity
+end
+
+# ╔═╡ 92bd24e4-e4bf-11f1-acce-c3d212dee172
+# Changing a field of an immutable struct is an error
+try
+	p.position = 1.0
+catch e
+	e
+end
+
+# ╔═╡ 92bd24f8-e4bf-11f1-ac2f-b5ab4bd8d3c0
+md"""
+If you really need to change fields in place, use a `mutable struct`. **Rule of thumb:** start with `struct`.
+"""
+
+# ╔═╡ 92bd252a-e4bf-11f1-8bad-87939ff603b2
+begin
+	mutable struct Counter
+		count::Int
+	end
+	c = Counter(0)
+	for _ in 1:3
+		c.count += 1
+	end
+	c
+end
+
+# ╔═╡ 92bd9c6a-e4bf-11f1-86c3-c7530cf64d2e
+md"""
+## Summary
+
+| | |
+|---|---|
+| Types | every value has one, `typeof(x)` |
+| Functions | `function f(x) … end`, `f(x) = …`, `x -> …`, keyword args after `;` |
+| Control flow | `if`/`elseif`/`else`, `for`, `while`, all closed with `end` |
+| Arrays | 1-based, column-major, `.` broadcasts any function, `[f(x) for x in xs]` |
+| Structs | `struct` (immutable, default) and `mutable struct` |
+
+!!! tip "Getting help"
+    In the REPL, type `?` followed by a name, e.g. `?sum`. In Pluto, open the *Live Docs* panel at the bottom right.
+
+Next: Functions in Julia are really collections of **methods**, chosen by **multiple dispatch**.
 """
 
 # ╔═╡ 00000000-0000-0000-0000-000000000001
@@ -427,15 +591,36 @@ uuid = "23338594-aafe-5451-b93e-139f81909106"
 """
 
 # ╔═╡ Cell order:
-# ╠═49b104b0-e351-11f1-b756-d5d594ff3d18
-# ╠═49b104ce-e351-11f1-9b6d-1966fcfda641
-# ╠═49b104d8-e351-11f1-9d46-e71adccf1327
-# ╠═49b104e2-e351-11f1-9794-dd37bc6e8ce8
-# ╠═49b104ec-e351-11f1-9551-d76b14c03718
-# ╠═49b104ec-e351-11f1-88fb-a3c227612bc0
-# ╠═49b104f6-e351-11f1-9314-a7b894516c69
-# ╠═49b10500-e351-11f1-b0f9-8d8fe13d7666
-# ╠═49b10500-e351-11f1-9c32-1beaefe4d57e
-# ╠═49b1050a-e351-11f1-8462-b143209df2d5
+# ╟─92bbb208-e4bf-11f1-9731-67777caf5003
+# ╠═92bc6e64-e4bf-11f1-9e72-9db33319caa6
+# ╟─92bd20fa-e4bf-11f1-8780-6be978098c54
+# ╟─92bd2142-e4bf-11f1-b8e6-71d33be2440f
+# ╟─92bd2188-e4bf-11f1-8d29-111ff7c4a72d
+# ╠═92bd21b0-e4bf-11f1-90bc-47458c99fd84
+# ╠═92bd21d0-e4bf-11f1-b5b4-71d5ece4fb97
+# ╟─92bd21fe-e4bf-11f1-ab34-59ca89863f79
+# ╠═92bd221e-e4bf-11f1-a3f8-f5001ca431fb
+# ╟─92bd2246-e4bf-11f1-a33e-a7ab9a33afeb
+# ╠═92bd226e-e4bf-11f1-aa60-ff62accdb87a
+# ╠═92bd228c-e4bf-11f1-a839-a955c7cd1397
+# ╠═92bd22aa-e4bf-11f1-8f20-d3a1511a9fef
+# ╟─92bd22d4-e4bf-11f1-a07f-d5860e5a9d6f
+# ╠═92bd22fa-e4bf-11f1-b130-1faf69e86ec8
+# ╟─92bd2340-e4bf-11f1-8513-855b7c29fd2c
+# ╠═92bd2372-e4bf-11f1-9079-67a125901cbe
+# ╠═92bd2390-e4bf-11f1-b58f-17b776cbbc0f
+# ╟─92bd23b8-e4bf-11f1-aa4f-05cdf774b04c
+# ╠═92bd23e0-e4bf-11f1-a475-373731c36de9
+# ╟─92bd2408-e4bf-11f1-8db2-a33fd0b2d686
+# ╠═92bd2426-e4bf-11f1-9852-b5e83be6afd7
+# ╟─92bd2444-e4bf-11f1-9fc9-7b781fb5ff04
+# ╠═92bd2458-e4bf-11f1-bcad-8f2e34618d30
+# ╠═92bd2476-e4bf-11f1-b5d9-ed19ba9ffd2e
+# ╟─92bd2494-e4bf-11f1-950b-552e305d9e8b
+# ╠═92bd24bc-e4bf-11f1-a38f-c1fff0722478
+# ╠═92bd24e4-e4bf-11f1-acce-c3d212dee172
+# ╟─92bd24f8-e4bf-11f1-ac2f-b5ab4bd8d3c0
+# ╠═92bd252a-e4bf-11f1-8bad-87939ff603b2
+# ╟─92bd9c6a-e4bf-11f1-86c3-c7530cf64d2e
 # ╟─00000000-0000-0000-0000-000000000001
 # ╟─00000000-0000-0000-0000-000000000002

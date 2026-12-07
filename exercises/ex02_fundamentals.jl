@@ -16,44 +16,310 @@
 using Markdown
 using InteractiveUtils
 
-# ╔═╡ 49b21152-e351-11f1-ac0f-3310aacac09a
+# ╔═╡ 94706d14-e4bf-11f1-a1d1-4528d9a473ec
 using PlutoUI, PlutoTeachingTools
 
-# ╔═╡ 49b21148-e351-11f1-af64-93b04ca8d7a1
+# ╔═╡ 946fbd24-e4bf-11f1-8289-1f5e254bbfc4
 md"""
 # Exercise 2: Language fundamentals
 
-Functions, arrays, broadcasting, and estimating π by throwing darts.
+Practice writing functions, working with arrays and broadcasting, and a small Monte Carlo simulation.
 
-Work through the parts in order. The check boxes below each part tell you whether your solution is correct.
+Each part has an empty cell where you write your answer, a cell that checks it, and a hidden solution.
+Try it yourself first!
 """
 
-# ╔═╡ 49b2115a-e351-11f1-b2f8-ff5352f660f5
+# ╔═╡ 9470ef76-e4bf-11f1-8059-e14cd3fb9718
 PlutoUI.TableOfContents(; depth = 3)
 
-# ╔═╡ 49b21170-e351-11f1-8bb0-c14bcc4648a2
+# ╔═╡ 9470efbe-e4bf-11f1-ba1d-976bb86a1e5e
 ChooseDisplayMode()
 
-# ╔═╡ 49b21170-e351-11f1-ab64-994450e10ea8
+# ╔═╡ 9470f004-e4bf-11f1-8893-b3efbc185e38
 md"""
-## Part 1 — Functions
+## Part 1: Circle area
 
-!!! warning "🚧 Under construction"
+Write a function `circle_area(r)` that returns the area of a circle with radius `r`.
+
+Use the built-in constant `π` (type `\pi` then press Tab). Do **not** hard-code an approximation like `3.14159`.
 """
 
-# ╔═╡ 49b2117a-e351-11f1-8144-2b28016538b9
-md"""
-## Part 2 — Broadcasting and comprehensions
+# ╔═╡ 9470f02c-e4bf-11f1-a000-2ddd84acdac8
+# Write circle_area here
 
-!!! warning "🚧 Under construction"
+# ╔═╡ 9470f086-e4bf-11f1-a5e7-df61486fd109
+let
+	if !@isdefined(circle_area)
+		func_not_defined(:circle_area)
+	else
+		try
+			if !(circle_area(1.0) ≈ π)
+				keep_working(md"`circle_area(1.0)` should equal `π`.")
+			elseif !(circle_area(2.0) ≈ 4π)
+				keep_working(md"`circle_area(2.0)` should equal `4π`.")
+			else
+				correct()
+			end
+		catch e
+			keep_working(md"`circle_area` threw an error: $(sprint(showerror, e))")
+		end
+	end
+end
+
+# ╔═╡ 9470f0b0-e4bf-11f1-a62a-671f4d5168ae
+answer_box(hint(md"""
+```julia
+circle_area(r) = π * r^2
+```
+"""))
+
+# ╔═╡ 9470f0fe-e4bf-11f1-a971-4b32d094615a
+md"""
+## Part 2: Quadratic formula
+
+Write a function `quadratic(a, b, c)` that returns **both** roots of ``ax^2 + bx + c = 0`` as a tuple:
+
+```math
+x = \frac{-b \pm \sqrt{b^2 - 4ac}}{2a}
+```
+
+Use `sqrt` or `√` (type `\sqrt` then Tab). Check: `quadratic(1, -3, 2)` should return the roots `2.0` and `1.0`, in either order.
 """
 
-# ╔═╡ 49b21184-e351-11f1-8edb-41e5109f864b
-md"""
-## Part 3 — Estimating π
+# ╔═╡ 9470f110-e4bf-11f1-89eb-6f619020e9e3
+# Write quadratic here
 
-!!! warning "🚧 Under construction"
+# ╔═╡ 9470f1b4-e4bf-11f1-8e3c-7767d0840826
+let
+	if !@isdefined(quadratic)
+		func_not_defined(:quadratic)
+	else
+		try
+			roots = quadratic(1, -3, 2)
+			if !(roots isa Tuple && length(roots) == 2)
+				keep_working(md"`quadratic` should return a tuple of two roots, e.g. `(r1, r2)`.")
+			elseif !(Set(roots) == Set([1.0, 2.0]))
+				keep_working(md"`quadratic(1, -3, 2)` should return the roots `1.0` and `2.0`.")
+			elseif !(Set(quadratic(2, 0, -8)) == Set([2.0, -2.0]))
+				keep_working(md"`quadratic(2, 0, -8)` should return `2.0` and `-2.0`. Did you divide by `2a`?")
+			else
+				correct()
+			end
+		catch e
+			keep_working(md"`quadratic` threw an error: $(sprint(showerror, e))")
+		end
+	end
+end
+
+# ╔═╡ 9470f252-e4bf-11f1-a1ad-fdb40e1131fc
+answer_box(hint(md"""
+```julia
+function quadratic(a, b, c)
+    disc = √(b^2 - 4a*c)
+    return (-b + disc) / (2a), (-b - disc) / (2a)
+end
+```
+"""))
+
+# ╔═╡ 9470f278-e4bf-11f1-803f-f35e900fa79d
+md"""
+## Part 3: Broadcasting and comprehensions
+
+Given the range `v = 1:10`:
+
+1. store the squares of `v` in `sq_broadcast`, using **broadcasting**;
+2. store the same vector in `sq_comp`, using an **array comprehension**;
+3. store only the **even** squares in `even_sq`. Expected: `[4, 16, 36, 64, 100]`.
 """
+
+# ╔═╡ 9470f298-e4bf-11f1-ab5f-3165d30cdc5c
+v = 1:10
+
+# ╔═╡ 9470f2ac-e4bf-11f1-8bca-6bdec32398a5
+# Write sq_broadcast, sq_comp and even_sq here (one per cell, or in a begin … end block)
+
+# ╔═╡ 9470f2fc-e4bf-11f1-b8e2-d3160576c5be
+let
+	if !@isdefined(sq_broadcast)
+		var_not_defined(:sq_broadcast)
+	elseif !@isdefined(sq_comp)
+		var_not_defined(:sq_comp)
+	elseif !@isdefined(even_sq)
+		var_not_defined(:even_sq)
+	elseif sq_broadcast != [x * x for x in 1:10]
+		keep_working(md"`sq_broadcast` should be `[1, 4, 9, …, 100]`.")
+	elseif sq_comp != sq_broadcast
+		keep_working(md"`sq_comp` and `sq_broadcast` should be equal.")
+	elseif even_sq != [4, 16, 36, 64, 100]
+		keep_working(md"`even_sq` should be `[4, 16, 36, 64, 100]`.")
+	else
+		correct()
+	end
+end
+
+# ╔═╡ 9470f32e-e4bf-11f1-a1ed-578e30e9a484
+answer_box(hint(md"""
+```julia
+sq_broadcast = v .^ 2
+sq_comp      = [x^2 for x in v]
+even_sq      = [x^2 for x in v if iseven(x)]   # or: filter(iseven, v .^ 2)
+```
+"""))
+
+# ╔═╡ 9470f360-e4bf-11f1-be78-a9dbc77dc3cb
+md"""
+## Part 4: Broadcasting your own function
+
+Define a function `clamp01(x)` that clips a number to the interval ``[0, 1]``:
+it returns `0.0` if `x < 0`, `1.0` if `x > 1`, and `x` otherwise.
+Write it with `if`/`elseif`/`else`.
+
+Then broadcast it over the vector `w` below and store the result in `clamped`.
+"""
+
+# ╔═╡ 9470f37c-e4bf-11f1-b859-518bc33e94e3
+w = [-0.5, 0.0, 0.3, 0.7, 1.0, 1.5]
+
+# ╔═╡ 9470f392-e4bf-11f1-9e07-e94174488d14
+# Define clamp01 and compute clamped here
+
+# ╔═╡ 9470f3ec-e4bf-11f1-a97b-d1ab18e178cc
+let
+	if !@isdefined(clamp01)
+		func_not_defined(:clamp01)
+	elseif !@isdefined(clamped)
+		var_not_defined(:clamped)
+	else
+		try
+			if !(clamp01(-1.0) == 0.0 && clamp01(0.5) == 0.5 && clamp01(2.0) == 1.0)
+				keep_working(md"`clamp01` does not clip correctly. Check the boundary conditions.")
+			elseif clamped != [0.0, 0.0, 0.3, 0.7, 1.0, 1.0]
+				keep_working(md"`clamped` should be `[0.0, 0.0, 0.3, 0.7, 1.0, 1.0]`. Did you use `clamp01.(w)`?")
+			else
+				correct()
+			end
+		catch e
+			keep_working(md"`clamp01` threw an error: $(sprint(showerror, e))")
+		end
+	end
+end
+
+# ╔═╡ 9470f432-e4bf-11f1-a1e6-574d49980ed5
+answer_box(hint(md"""
+```julia
+function clamp01(x)
+    if x < 0
+        return 0.0
+    elseif x > 1
+        return 1.0
+    else
+        return x
+    end
+end
+
+clamped = clamp01.(w)
+```
+
+Julia also has a built-in for this: `clamp.(w, 0.0, 1.0)`.
+"""))
+
+# ╔═╡ 9470f478-e4bf-11f1-819d-a3f6fbd832df
+md"""
+## Part 5: Estimating π with darts
+
+You throw darts at a square board of side 2, centred at ``(0, 0)``, with a circle of radius 1 drawn on it.
+Every dart lands at a uniformly random point of the square. The probability that a dart lands inside the circle is the ratio of the areas:
+
+```math
+\frac{N_\text{circle}}{N_\text{total}} \approx \frac{\pi r^2}{(2r)^2} = \frac{\pi}{4}
+```
+
+Write a function `estimate_pi(N)` that throws `N` darts and returns the resulting estimate of π.
+
+- `rand()` returns a random number in ``[0, 1)``, so `2rand() - 1` is in ``[-1, 1)``.
+- A dart at ``(x, y)`` is inside the circle if ``x^2 + y^2 < 1``.
+"""
+
+# ╔═╡ 9470f48c-e4bf-11f1-a87c-6163ed3c808f
+# Write estimate_pi(N) here
+
+# ╔═╡ 9470f4d2-e4bf-11f1-9be9-b5fc005de51f
+let
+	if !@isdefined(estimate_pi)
+		func_not_defined(:estimate_pi)
+	else
+		try
+			est = estimate_pi(1_000_000)
+			if !(est isa Real)
+				keep_working(md"`estimate_pi` should return a number.")
+			elseif !(abs(est - π) < 0.02)
+				keep_working(md"`estimate_pi(1_000_000)` returned $(est), which is too far from π. Did you multiply by 4?")
+			else
+				correct(md"Your estimate with a million darts: $(est)")
+			end
+		catch e
+			keep_working(md"`estimate_pi` threw an error: $(sprint(showerror, e))")
+		end
+	end
+end
+
+# ╔═╡ 9470f516-e4bf-11f1-8d47-7b3fd1978ea5
+answer_box(hint(md"""
+```julia
+function estimate_pi(N)
+    inside = 0
+    for _ in 1:N
+        x = 2rand() - 1
+        y = 2rand() - 1
+        if x^2 + y^2 < 1
+            inside += 1
+        end
+    end
+    return 4 * inside / N
+end
+```
+"""))
+
+# ╔═╡ 9470f52c-e4bf-11f1-9a5b-d1f4a8120a75
+md"""
+How does the error shrink as you throw more darts? Try `N = 10^2, 10^4, 10^6` with broadcasting: `estimate_pi.(10 .^ (2:2:6))`.
+"""
+
+# ╔═╡ 9470f548-e4bf-11f1-9f87-393855970afb
+md"""
+## Part 6 (bonus): A 2D comprehension
+
+Use a comprehension with two loop variables to build the **multiplication table** for 1 to 5:
+a 5×5 matrix `T` with `T[i, j] == i * j`.
+"""
+
+# ╔═╡ 9470f55e-e4bf-11f1-be8f-81e68fd76190
+# Write T here
+
+# ╔═╡ 9470f590-e4bf-11f1-a07f-31310e9ecf0c
+let
+	if !@isdefined(T)
+		var_not_defined(:T)
+	elseif !(T isa AbstractMatrix && size(T) == (5, 5))
+		keep_working(md"`T` should be a 5×5 matrix.")
+	elseif T != [i * j for i in 1:5, j in 1:5]
+		keep_working(md"`T[i, j]` should equal `i * j`.")
+	else
+		correct()
+	end
+end
+
+# ╔═╡ 947161b0-e4bf-11f1-9292-d9a23e26ed1a
+answer_box(hint(md"""
+```julia
+T = [i * j for i in 1:5, j in 1:5]
+
+# Alternative: broadcasting a column against a row
+T = (1:5) .* (1:5)'
+```
+
+The syntax `[expr for i in rows, j in cols]` produces a matrix directly.
+"""))
 
 # ╔═╡ 00000000-0000-0000-0000-000000000001
 PLUTO_PROJECT_TOML_CONTENTS = """
@@ -408,12 +674,36 @@ uuid = "23338594-aafe-5451-b93e-139f81909106"
 """
 
 # ╔═╡ Cell order:
-# ╠═49b21148-e351-11f1-af64-93b04ca8d7a1
-# ╠═49b21152-e351-11f1-ac0f-3310aacac09a
-# ╠═49b2115a-e351-11f1-b2f8-ff5352f660f5
-# ╠═49b21170-e351-11f1-8bb0-c14bcc4648a2
-# ╠═49b21170-e351-11f1-ab64-994450e10ea8
-# ╠═49b2117a-e351-11f1-8144-2b28016538b9
-# ╠═49b21184-e351-11f1-8edb-41e5109f864b
+# ╟─946fbd24-e4bf-11f1-8289-1f5e254bbfc4
+# ╠═94706d14-e4bf-11f1-a1d1-4528d9a473ec
+# ╟─9470ef76-e4bf-11f1-8059-e14cd3fb9718
+# ╟─9470efbe-e4bf-11f1-ba1d-976bb86a1e5e
+# ╟─9470f004-e4bf-11f1-8893-b3efbc185e38
+# ╠═9470f02c-e4bf-11f1-a000-2ddd84acdac8
+# ╟─9470f086-e4bf-11f1-a5e7-df61486fd109
+# ╟─9470f0b0-e4bf-11f1-a62a-671f4d5168ae
+# ╟─9470f0fe-e4bf-11f1-a971-4b32d094615a
+# ╠═9470f110-e4bf-11f1-89eb-6f619020e9e3
+# ╟─9470f1b4-e4bf-11f1-8e3c-7767d0840826
+# ╟─9470f252-e4bf-11f1-a1ad-fdb40e1131fc
+# ╟─9470f278-e4bf-11f1-803f-f35e900fa79d
+# ╠═9470f298-e4bf-11f1-ab5f-3165d30cdc5c
+# ╠═9470f2ac-e4bf-11f1-8bca-6bdec32398a5
+# ╟─9470f2fc-e4bf-11f1-b8e2-d3160576c5be
+# ╟─9470f32e-e4bf-11f1-a1ed-578e30e9a484
+# ╟─9470f360-e4bf-11f1-be78-a9dbc77dc3cb
+# ╠═9470f37c-e4bf-11f1-b859-518bc33e94e3
+# ╠═9470f392-e4bf-11f1-9e07-e94174488d14
+# ╟─9470f3ec-e4bf-11f1-a97b-d1ab18e178cc
+# ╟─9470f432-e4bf-11f1-a1e6-574d49980ed5
+# ╟─9470f478-e4bf-11f1-819d-a3f6fbd832df
+# ╠═9470f48c-e4bf-11f1-a87c-6163ed3c808f
+# ╟─9470f4d2-e4bf-11f1-9be9-b5fc005de51f
+# ╟─9470f516-e4bf-11f1-8d47-7b3fd1978ea5
+# ╟─9470f52c-e4bf-11f1-9a5b-d1f4a8120a75
+# ╟─9470f548-e4bf-11f1-9f87-393855970afb
+# ╠═9470f55e-e4bf-11f1-be8f-81e68fd76190
+# ╟─9470f590-e4bf-11f1-a07f-31310e9ecf0c
+# ╟─947161b0-e4bf-11f1-9292-d9a23e26ed1a
 # ╟─00000000-0000-0000-0000-000000000001
 # ╟─00000000-0000-0000-0000-000000000002

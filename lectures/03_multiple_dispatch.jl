@@ -16,66 +16,205 @@
 using Markdown
 using InteractiveUtils
 
-# ╔═╡ 49b11702-e351-11f1-bd2b-7d5c5ccc1e60
+# ╔═╡ bb70c586-e4be-11f1-8c0a-ad8bb5e86826
 using PlutoUI, PlutoTeachingTools
 
-# ╔═╡ 49b116ee-e351-11f1-a7dd-210d86469caa
+# ╔═╡ bb7128c8-e4be-11f1-8f96-4d4b6def6433
+using Measurements, Unitful
+
+# ╔═╡ bb7032c4-e4be-11f1-a3ae-c3a94a7b097f
 md"""
 # 3. Multiple dispatch
 
 Julia's core paradigm: methods, abstract types, parametric types, and composable code.
 """
 
-# ╔═╡ 49b11702-e351-11f1-a6ce-0fa00284c792
+# ╔═╡ bb7125f0-e4be-11f1-82b1-b5717d439d52
 PlutoUI.TableOfContents(; depth = 3)
 
-# ╔═╡ 49b11718-e351-11f1-bb6a-872c386cdeeb
+# ╔═╡ bb71261e-e4be-11f1-b83a-f7204abc92b2
 ChooseDisplayMode()
 
-# ╔═╡ 49b11718-e351-11f1-9df6-6bae3056cca7
+# ╔═╡ bb71265c-e4be-11f1-9b48-6316b16bfdee
 md"""
 ## Functions and methods
 
-!!! warning "🚧 Under construction"
+In Julia, a **function** is a name (like `describe`) and a **method** is one implementation of it
+for particular argument types. When you call a function, Julia picks the most specific method
+for the types of **all** the arguments. This is called *multiple dispatch*.
 """
 
-# ╔═╡ 49b11720-e351-11f1-937d-fd28b1d35a4c
+# ╔═╡ bb71268e-e4be-11f1-bbfe-2bd4c9420367
+begin
+	describe(x::Integer)       = "$(x) is an integer"
+	describe(x::AbstractFloat) = "$(x) is a float"
+	describe(x::Number)        = "$(x) is some other number"
+	describe(x::String)        = "\"$(x)\" is a string"
+	describe(x)                = "$(x) is something else"
+end
+
+# ╔═╡ bb7126c0-e4be-11f1-b4f4-736288ca541d
+methods(describe)
+
+# ╔═╡ bb7126d4-e4be-11f1-b932-7d2b93307c10
+md"""
+`@which` tells you which method a call will use. Can you guess what `describe(true)` returns?
+"""
+
+# ╔═╡ bb7126e8-e4be-11f1-b900-61f4d1fc48b9
+@which describe(true)
+
+# ╔═╡ bb71272e-e4be-11f1-a2d9-2f74a2058248
 md"""
 ## The type hierarchy
 
-!!! warning "🚧 Under construction"
+Every value has a **concrete** type. Concrete types sit at the leaves of a tree of **abstract** types
+rooted at `Any`. Abstract types cannot be instantiated; they exist to group types so you can write
+one method for many of them.
+
+```
+Any
+ ├── Number
+ │    ├── Real
+ │    │    ├── Integer        ── Int64, Int32, Bool, …
+ │    │    └── AbstractFloat  ── Float64, Float32, …
+ │    └── Complex
+ └── AbstractString           ── String, …
+```
+
+`Bool <: Integer`, which is why `describe(true)` picked the `Integer` method.
 """
 
-# ╔═╡ 49b1172a-e351-11f1-8262-49f956dc8f4e
+# ╔═╡ bb712742-e4be-11f1-be05-45689ef079e3
+typeof(true), supertypes(Bool), Bool <: Number, String <: Number
+
+# ╔═╡ bb71276a-e4be-11f1-8e5c-4b7b6a4f2692
 md"""
-## Dispatch on abstract types
+## Dispatch on all arguments: rock–paper–scissors 🪨📜✂️
 
-!!! warning "🚧 Under construction"
+_Based on Mosè Giordano's blog post "[Rock–paper–scissors game in less than 10 lines of code](https://giordano.github.io/blog/2017-11-03-rock-paper-scissors)"._
+
+We define an abstract type `Shape` and one (empty) concrete type per shape.
+A rule of the game is a method of `play` for a pair of shapes.
 """
 
-# ╔═╡ 49b1172a-e351-11f1-b78d-0370289c14cf
+# ╔═╡ bb71279c-e4be-11f1-bab3-450c508e370c
+begin
+	abstract type Shape end
+	struct Rock     <: Shape end
+	struct Paper    <: Shape end
+	struct Scissors <: Shape end
+
+	play(::Type{Paper}, ::Type{Rock}) = "Paper wins"
+	play(::Type{T}, ::Type{T}) where {T <: Shape} = "Tie, try again"
+end
+
+# ╔═╡ bb7127b0-e4be-11f1-b9b2-1d2ccea16db6
+play(Paper, Rock), play(Scissors, Scissors)
+
+# ╔═╡ bb7127e2-e4be-11f1-9f52-3f5de7d47107
+md"""
+Julia chose the method from the types of *both* arguments, without any `if` statements.
+`play(Rock, Paper)` has no matching method yet (try it!). You will complete the game, including
+the symmetry `play(a, b) == play(b, a)`, in the exercise.
+
+Unlike object-oriented languages, methods do not *belong* to a class. Anyone can add a method
+to any function for any combination of types, including types and functions from other packages.
+"""
+
+# ╔═╡ bb712800-e4be-11f1-9460-edd7c5f7a5ee
 md"""
 ## Parametric types
 
-!!! warning "🚧 Under construction"
+Types can have **type parameters**. `Vec2{T}` is a whole family of types, one per element type `T`,
+and Julia infers `T` from the constructor arguments.
 """
 
-# ╔═╡ 49b11734-e351-11f1-9a56-2d5430c7b8f0
-md"""
-## Composability: generic code meets custom types
+# ╔═╡ bb71281e-e4be-11f1-b80a-1b18fe604a7c
+struct Vec2{T <: Number}
+	x::T
+	y::T
+end
 
-!!! warning "🚧 Under construction"
+# ╔═╡ bb712832-e4be-11f1-a958-5741d4d89b84
+Vec2(1, 2), Vec2(1.0, 2.0), Vec2(1//2, 3//4)
+
+# ╔═╡ bb712846-e4be-11f1-aaff-ad07875ab2cd
+md"""
+To make `+` work for our type, we add a method to the existing function `Base.:+`.
+Every generic function that uses `+` (like `sum`) now works for `Vec2` too.
+"""
+
+# ╔═╡ bb71286e-e4be-11f1-9e80-f18863b7b1c8
+begin
+	Base.:+(a::Vec2, b::Vec2) = Vec2(a.x + b.x, a.y + b.y)
+	Base.:*(s::Number, a::Vec2) = Vec2(s * a.x, s * a.y)
+end
+
+# ╔═╡ bb7126ac-e4be-11f1-981e-0dca9e797fad
+describe(42), describe(3.14), describe(1 + 2im), describe("hello"), describe([1, 2])
+
+# ╔═╡ bb712882-e4be-11f1-b3b3-69eabee90422
+sum([Vec2(1.0, 0.0), Vec2(0.0, 1.0), 2 * Vec2(2.0, 3.0)])
+
+# ╔═╡ bb7128b4-e4be-11f1-a651-f7c0747c2d4c
+md"""
+## Composability
+
+Generic code plus multiple dispatch means that packages work together even if their authors
+never planned for it. [Measurements.jl](https://github.com/JuliaPhysics/Measurements.jl) adds numbers
+with uncertainties, [Unitful.jl](https://github.com/PainterQubits/Unitful.jl) adds physical units.
+Neither knows about the other, or about our code.
+"""
+
+# ╔═╡ bb7128dc-e4be-11f1-8f9f-d16fc87d0f59
+kinetic_energy(m, v) = m * v^2 / 2
+
+# ╔═╡ bb7128fa-e4be-11f1-9e2e-5df2052e1564
+kinetic_energy(2.0, 3.0)
+
+# ╔═╡ bb71290e-e4be-11f1-bf4e-41d45ae526c8
+kinetic_energy(2.0 ± 0.1, 3.0 ± 0.2)
+
+# ╔═╡ bb71292c-e4be-11f1-b282-ff253194f7fd
+kinetic_energy((2.0 ± 0.1)u"kg", (3.0 ± 0.2)u"m/s") |> u"J"
+
+# ╔═╡ bb712940-e4be-11f1-b4c4-251aa2e31c83
+md"""
+It also works for our own `Vec2`, which we wrote without thinking about uncertainties:
+"""
+
+# ╔═╡ bb712952-e4be-11f1-acd7-331f59692995
+Vec2(1.0 ± 0.1, 2.0 ± 0.2) + Vec2(0.5 ± 0.1, 0.5 ± 0.1)
+
+# ╔═╡ bb7179b8-e4be-11f1-b92a-496f176a5a2c
+md"""
+## Summary
+
+- A **function** has many **methods**; the call picks one based on the types of all arguments.
+- **Abstract types** group concrete types so one method can cover many of them.
+- **Parametric types** like `Vec2{T}` are generic containers; the compiler generates
+  specialized code for each concrete `T` (more on that in lecture 4).
+- Extending existing functions (`Base.:+`, `show`, …) for your types makes them work with
+  everything that is already written: this is the source of Julia's **composability**.
+
+Further reading: the manual chapters on [Methods](https://docs.julialang.org/en/v1/manual/methods/)
+and [Types](https://docs.julialang.org/en/v1/manual/types/).
 """
 
 # ╔═╡ 00000000-0000-0000-0000-000000000001
 PLUTO_PROJECT_TOML_CONTENTS = """
 [deps]
+Measurements = "eff96d63-e80a-5855-80a2-b1b0885c5ab7"
 PlutoTeachingTools = "661c6b06-c737-4d37-b85c-46df65de6f69"
 PlutoUI = "7f904dfe-b85e-4ff6-b463-dae2292396a8"
+Unitful = "1986cc42-f94f-5a68-af5c-568840ba703d"
 
 [compat]
+Measurements = "~2.14.1"
 PlutoTeachingTools = "~0.5.0"
 PlutoUI = "~0.7.83"
+Unitful = "~1.29.0"
 """
 
 # ╔═╡ 00000000-0000-0000-0000-000000000002
@@ -84,7 +223,7 @@ PLUTO_MANIFEST_TOML_CONTENTS = """
 
 julia_version = "1.13.4"
 manifest_format = "2.1"
-project_hash = "fa0b80b9ef5d4fb168114e8c54f0e4effdb3184e"
+project_hash = "aa7771d9aeed3292546e12f50323af9c093913f8"
 
 [[deps.AbstractPlutoDingetjes]]
 git-tree-sha1 = "e71ee7b4aa06b045259a7d6101e1cb45ad140bce"
@@ -103,6 +242,13 @@ version = "1.11.0"
 [[deps.Base64]]
 uuid = "2a0f44e3-6c83-55bd-87e4-b1978d98bd5f"
 version = "1.11.0"
+
+[[deps.Calculus]]
+deps = ["LinearAlgebra"]
+git-tree-sha1 = "9cb23bbb1127eefb022b022481466c0f1127d430"
+registries = "General"
+uuid = "49dc2e85-a5d0-5ad3-a950-438e2897f1b9"
+version = "0.5.2"
 
 [[deps.ColorTypes]]
 deps = ["FixedPointNumbers", "Random"]
@@ -269,6 +415,29 @@ deps = ["Base64", "JuliaSyntaxHighlighting", "StyledStrings"]
 uuid = "d6f4376e-aef5-505a-96c1-9c027394607a"
 version = "1.11.0"
 
+[[deps.Measurements]]
+deps = ["Calculus", "LinearAlgebra", "Printf"]
+git-tree-sha1 = "cb47f69a1cab9dcec7ff4a5d6e163410d6905866"
+registries = "General"
+uuid = "eff96d63-e80a-5855-80a2-b1b0885c5ab7"
+version = "2.14.1"
+
+    [deps.Measurements.extensions]
+    MeasurementsBaseTypeExt = "BaseType"
+    MeasurementsJunoExt = "Juno"
+    MeasurementsMakieExt = "Makie"
+    MeasurementsRecipesBaseExt = "RecipesBase"
+    MeasurementsSpecialFunctionsExt = "SpecialFunctions"
+    MeasurementsUnitfulExt = "Unitful"
+
+    [deps.Measurements.weakdeps]
+    BaseType = "7fbed51b-1ef5-4d67-9085-a4a9b26f478c"
+    Juno = "e5e0dc1b-0480-54bc-9374-aad01c23163d"
+    Makie = "ee78f7c6-11fb-53f2-987a-cfe4a2b5a57a"
+    RecipesBase = "3cdcf5f2-1ef4-517c-9805-6587b60abb01"
+    SpecialFunctions = "276daf66-3868-5448-9aa4-cd146d93841b"
+    Unitful = "1986cc42-f94f-5a68-af5c-568840ba703d"
+
 [[deps.MozillaCACerts_jll]]
 uuid = "14a3606d-f60d-562e-9121-12d972cd8159"
 version = "2026.11.5"
@@ -394,6 +563,30 @@ version = "1.11.0"
 uuid = "4ec0a83e-493e-50e2-b9ac-8f72acf5a8f5"
 version = "1.11.0"
 
+[[deps.Unitful]]
+deps = ["Dates", "LinearAlgebra", "Random"]
+git-tree-sha1 = "1f0f9f401753701a7e4113b5056ca38d33875b55"
+registries = "General"
+uuid = "1986cc42-f94f-5a68-af5c-568840ba703d"
+version = "1.29.0"
+
+    [deps.Unitful.extensions]
+    ConstructionBaseUnitfulExt = "ConstructionBase"
+    ForwardDiffExt = "ForwardDiff"
+    InverseFunctionsUnitfulExt = "InverseFunctions"
+    LatexifyExt = ["Latexify", "LaTeXStrings"]
+    NaNMathExt = "NaNMath"
+    PrintfExt = "Printf"
+
+    [deps.Unitful.weakdeps]
+    ConstructionBase = "187b0558-2788-49d3-abe0-74a17ed4e7c9"
+    ForwardDiff = "f6369f11-7733-5829-9624-2563aa707210"
+    InverseFunctions = "3587e190-3f89-42d0-90ee-14403ec27112"
+    LaTeXStrings = "b964fa9f-0449-5b57-a5c2-d3ea65f4040f"
+    Latexify = "23fbe1c1-3f47-55db-b15f-69d7ec21a316"
+    NaNMath = "77ba4419-2d1f-58cd-9bb1-8ffee604a2e3"
+    Printf = "de0858da-6303-5e67-8744-51eddeeeb8d7"
+
 [[deps.Zlib_jll]]
 deps = ["Libdl"]
 uuid = "83775a58-1f1d-513f-b197-d71354ab007a"
@@ -420,14 +613,36 @@ uuid = "23338594-aafe-5451-b93e-139f81909106"
 """
 
 # ╔═╡ Cell order:
-# ╠═49b116ee-e351-11f1-a7dd-210d86469caa
-# ╠═49b11702-e351-11f1-bd2b-7d5c5ccc1e60
-# ╠═49b11702-e351-11f1-a6ce-0fa00284c792
-# ╠═49b11718-e351-11f1-bb6a-872c386cdeeb
-# ╠═49b11718-e351-11f1-9df6-6bae3056cca7
-# ╠═49b11720-e351-11f1-937d-fd28b1d35a4c
-# ╠═49b1172a-e351-11f1-8262-49f956dc8f4e
-# ╠═49b1172a-e351-11f1-b78d-0370289c14cf
-# ╠═49b11734-e351-11f1-9a56-2d5430c7b8f0
+# ╟─bb7032c4-e4be-11f1-a3ae-c3a94a7b097f
+# ╠═bb70c586-e4be-11f1-8c0a-ad8bb5e86826
+# ╟─bb7125f0-e4be-11f1-82b1-b5717d439d52
+# ╟─bb71261e-e4be-11f1-b83a-f7204abc92b2
+# ╟─bb71265c-e4be-11f1-9b48-6316b16bfdee
+# ╠═bb71268e-e4be-11f1-bbfe-2bd4c9420367
+# ╠═bb7126ac-e4be-11f1-981e-0dca9e797fad
+# ╠═bb7126c0-e4be-11f1-b4f4-736288ca541d
+# ╟─bb7126d4-e4be-11f1-b932-7d2b93307c10
+# ╠═bb7126e8-e4be-11f1-b900-61f4d1fc48b9
+# ╟─bb71272e-e4be-11f1-a2d9-2f74a2058248
+# ╠═bb712742-e4be-11f1-be05-45689ef079e3
+# ╟─bb71276a-e4be-11f1-8e5c-4b7b6a4f2692
+# ╠═bb71279c-e4be-11f1-bab3-450c508e370c
+# ╠═bb7127b0-e4be-11f1-b9b2-1d2ccea16db6
+# ╟─bb7127e2-e4be-11f1-9f52-3f5de7d47107
+# ╟─bb712800-e4be-11f1-9460-edd7c5f7a5ee
+# ╠═bb71281e-e4be-11f1-b80a-1b18fe604a7c
+# ╠═bb712832-e4be-11f1-a958-5741d4d89b84
+# ╟─bb712846-e4be-11f1-aaff-ad07875ab2cd
+# ╠═bb71286e-e4be-11f1-9e80-f18863b7b1c8
+# ╠═bb712882-e4be-11f1-b3b3-69eabee90422
+# ╟─bb7128b4-e4be-11f1-a651-f7c0747c2d4c
+# ╠═bb7128c8-e4be-11f1-8f96-4d4b6def6433
+# ╠═bb7128dc-e4be-11f1-8f9f-d16fc87d0f59
+# ╠═bb7128fa-e4be-11f1-9e2e-5df2052e1564
+# ╠═bb71290e-e4be-11f1-bf4e-41d45ae526c8
+# ╠═bb71292c-e4be-11f1-b282-ff253194f7fd
+# ╟─bb712940-e4be-11f1-b4c4-251aa2e31c83
+# ╠═bb712952-e4be-11f1-acd7-331f59692995
+# ╟─bb7179b8-e4be-11f1-b92a-496f176a5a2c
 # ╟─00000000-0000-0000-0000-000000000001
 # ╟─00000000-0000-0000-0000-000000000002

@@ -16,48 +16,294 @@
 using Markdown
 using InteractiveUtils
 
-# ╔═╡ 49b2214c-e351-11f1-9163-9dd9938bb675
+# ╔═╡ 06e30150-e4bf-11f1-8a44-bfd57b645253
 using PlutoUI, PlutoTeachingTools
 
-# ╔═╡ 49b22138-e351-11f1-bc29-19b0fa8de4fd
+# ╔═╡ 06e3d4c2-e4bf-11f1-a08f-49fe3e312512
+using LinearAlgebra
+
+# ╔═╡ 06e1d8b6-e4bf-11f1-940a-818092992fdf
 md"""
 # Exercise 3: Multiple dispatch
 
 Write your own methods, a parametric point type, and play rock–paper–scissors with dispatch.
 
-Work through the parts in order. The check boxes below each part tell you whether your solution is correct.
+Work through the parts in order. The box below each part tells you whether your solution is correct.
+If you are stuck, open the hint.
 """
 
-# ╔═╡ 49b22156-e351-11f1-b408-cffc29b4a54a
+# ╔═╡ 06e3d410-e4bf-11f1-beb6-cd6cb50e4d01
 PlutoUI.TableOfContents(; depth = 3)
 
-# ╔═╡ 49b22156-e351-11f1-8795-f301955c39d5
+# ╔═╡ 06e3d47c-e4bf-11f1-b040-1340406d9068
 ChooseDisplayMode()
 
-# ╔═╡ 49b22160-e351-11f1-8d7b-7b599958581f
+# ╔═╡ 06e3d558-e4bf-11f1-ab55-e7385acc7957
 md"""
-## Part 1 — Inspecting dispatch
+## Part 1 — Dispatch on abstract types
 
-!!! warning "🚧 Under construction"
+Define a function `my_abs` with two methods:
+
+- `my_abs(x::Real)` returns the absolute value of a real number (without calling `abs`).
+- `my_abs(z::Complex)` returns the modulus ``\sqrt{\mathrm{re}(z)^2 + \mathrm{im}(z)^2}``.
+  Use `real(z)` and `imag(z)`.
+
+Check: `my_abs(-3) == 3`, `my_abs(3.0) == 3.0` and `my_abs(3 + 4im) == 5.0`.
+Then use `methods(my_abs)` and `@which my_abs(3 + 4im)` to see what you built.
 """
 
-# ╔═╡ 49b2216a-e351-11f1-b7b3-c78b48d9eadd
-md"""
-## Part 2 — A parametric point type
+# ╔═╡ 06e3d58a-e4bf-11f1-91d0-8956f986cdb4
+# Write my_abs here
 
-!!! warning "🚧 Under construction"
+# ╔═╡ 06e3d634-e4bf-11f1-b8f3-77836a91918a
+let
+	if !@isdefined(my_abs)
+		func_not_defined(:my_abs)
+	else
+		try
+			if !(my_abs(-3) == 3)
+				keep_working(md"`my_abs(-3)` should equal `3`.")
+			elseif !(my_abs(3.0) == 3.0)
+				keep_working(md"`my_abs(3.0)` should equal `3.0`.")
+			elseif !(my_abs(3 + 4im) ≈ 5.0)
+				keep_working(md"`my_abs(3 + 4im)` should equal `5.0`.")
+			else
+				correct()
+			end
+		catch e
+			keep_working(md"Your function threw an error: `$(sprint(showerror, e))`")
+		end
+	end
+end
+
+# ╔═╡ 06e3d68e-e4bf-11f1-afdf-1bee2dc901ab
+answer_box(hint(md"""
+```julia
+my_abs(x::Real)    = x >= 0 ? x : -x
+my_abs(z::Complex) = sqrt(real(z)^2 + imag(z)^2)
+```
+`@which my_abs(3 + 4im)` shows that the `Complex` method is used.
+"""))
+
+# ╔═╡ 06e3d71a-e4bf-11f1-96ae-8b9e853ca8fe
+md"""
+## Part 2 — Rock–paper–scissors
+
+In the lecture we started the game. The shapes are defined for you below.
+Define the function `play` so that it returns:
+
+| Combination | Result |
+|---|---|
+| Rock vs Scissors | `"Rock wins"` |
+| Paper vs Rock | `"Paper wins"` |
+| Scissors vs Paper | `"Scissors wins"` |
+| Same vs Same | `"Tie, try again"` |
+| Reversed order | the same result, e.g. `play(Rock, Paper) == "Paper wins"` |
+
+!!! note "Question"
+    There are 9 combinations. Can you use dispatch so that you need only **5** methods?
 """
 
-# ╔═╡ 49b2216a-e351-11f1-8174-07f9b1fddcef
-md"""
-## Part 3 — Rock, paper, scissors
+# ╔═╡ 06e3d760-e4bf-11f1-bf05-99a2514b64a2
+begin
+	abstract type Shape end
+	struct Rock     <: Shape end
+	struct Paper    <: Shape end
+	struct Scissors <: Shape end
+end
 
-!!! warning "🚧 Under construction"
+# ╔═╡ 06e3d792-e4bf-11f1-8b55-7f19457efa12
+# Write the methods of play here
+
+# ╔═╡ 06e3d896-e4bf-11f1-a1a8-ab277d160193
+let
+	if !@isdefined(play)
+		func_not_defined(:play)
+	else
+		try
+			if !(play(Paper, Scissors) == "Scissors wins")
+				keep_working(md"`play(Paper, Scissors)` should return `\"Scissors wins\"`.")
+			elseif !(play(Scissors, Paper) == "Scissors wins")
+				keep_working(md"`play(Scissors, Paper)` should return `\"Scissors wins\"`.")
+			elseif !(play(Rock, Paper) == "Paper wins")
+				keep_working(md"`play(Rock, Paper)` should return `\"Paper wins\"`.")
+			elseif !(play(Paper, Rock) == "Paper wins")
+				keep_working(md"`play(Paper, Rock)` should return `\"Paper wins\"`.")
+			elseif !(play(Rock, Scissors) == "Rock wins")
+				keep_working(md"`play(Rock, Scissors)` should return `\"Rock wins\"`.")
+			elseif !(play(Scissors, Rock) == "Rock wins")
+				keep_working(md"`play(Scissors, Rock)` should return `\"Rock wins\"`.")
+			elseif !all(play(S, S) == "Tie, try again" for S in (Rock, Paper, Scissors))
+				keep_working(md"Two equal shapes should return `\"Tie, try again\"`.")
+			elseif length(methods(play)) > 5
+				almost(md"All outcomes are correct! But you defined **$(length(methods(play))) methods**. Can you get it down to 5? Think about symmetry and one method for all ties.")
+			else
+				correct()
+			end
+		catch e
+			if e isa MethodError
+				keep_working(md"`play` has no method for some combination: `$(sprint(showerror, e))`")
+			else
+				keep_working(md"Your function threw an error: `$(sprint(showerror, e))`")
+			end
+		end
+	end
+end
+
+# ╔═╡ 06e3d904-e4bf-11f1-8840-4150bb40450e
+answer_box(hint(md"""
+```julia
+play(::Type{Paper}, ::Type{Rock})     = "Paper wins"
+play(::Type{Paper}, ::Type{Scissors}) = "Scissors wins"
+play(::Type{Rock},  ::Type{Scissors}) = "Rock wins"
+play(::Type{T},     ::Type{T}) where {T <: Shape} = "Tie, try again"
+play(a::Type{<:Shape}, b::Type{<:Shape}) = play(b, a)  # symmetry
+```
+Three winning rules, one rule for all ties, and one rule that swaps the arguments.
+The more specific methods win over the generic swap rule.
+"""))
+
+# ╔═╡ 06e3d954-e4bf-11f1-8f74-1f59cf1d4ab4
+if @isdefined(play)
+	try
+		play(Scissors, rand([Scissors, Paper, Rock]))
+	catch e
+		md"`play` is not complete yet."
+	end
+end
+
+# ╔═╡ 06e3da08-e4bf-11f1-b60d-39d77b69f511
+md"""
+## Part 3 — A parametric point type
+
+Define a parametric struct that works for any real element type:
+
+```julia
+struct Point{T <: Real}
+    x::T
+    y::T
+end
+```
+
+Then add methods so that points can be added and scaled, and have a length:
+
+- `Base.:+(a::Point, b::Point)` returns the component-wise sum,
+- `Base.:*(s::Real, p::Point)` scales both components by `s`,
+- `LinearAlgebra.norm(p::Point)` returns ``\sqrt{x^2 + y^2}``.
+
+Check that `Point(3, 4)` (integers) and `Point(3.0f0, 4.0f0)` (`Float32`) both work,
+and that `norm` of a `Float32` point returns a `Float32`.
+
+!!! tip
+    Put the struct and its methods together in one `begin … end` cell.
 """
+
+# ╔═╡ 06e3da30-e4bf-11f1-938e-17a26a55fcba
+# Define Point{T} and its methods here
+
+# ╔═╡ 06e3daee-e4bf-11f1-9dd8-9ddd50f6da50
+let
+	if !@isdefined(Point)
+		func_not_defined(:Point)
+	else
+		try
+			p = Point(3, 4)
+			q = Point(3.0f0, 4.0f0)
+			if !(p + Point(1, 1) isa Point && (p + Point(1, 1)).x == 4 && (p + Point(1, 1)).y == 5)
+				keep_working(md"`Point(3, 4) + Point(1, 1)` should be `Point(4, 5)`.")
+			elseif !(2 * p isa Point && (2 * p).x == 6 && (2 * p).y == 8)
+				keep_working(md"`2 * Point(3, 4)` should be `Point(6, 8)`.")
+			elseif !(norm(p) ≈ 5.0)
+				keep_working(md"`norm(Point(3, 4))` should be `5.0`.")
+			elseif !(norm(q) isa Float32)
+				keep_working(md"`norm(Point(3.0f0, 4.0f0))` should return a `Float32`, got a `$(typeof(norm(q)))`.")
+			else
+				correct()
+			end
+		catch e
+			keep_working(md"Your code threw an error: `$(sprint(showerror, e))`")
+		end
+	end
+end
+
+# ╔═╡ 06e3db70-e4bf-11f1-8e85-05611059f4dd
+answer_box(hint(md"""
+```julia
+begin
+    struct Point{T <: Real}
+        x::T
+        y::T
+    end
+
+    Base.:+(a::Point, b::Point)  = Point(a.x + b.x, a.y + b.y)
+    Base.:*(s::Real,  p::Point)  = Point(s * p.x, s * p.y)
+    LinearAlgebra.norm(p::Point) = sqrt(p.x^2 + p.y^2)
+end
+```
+`sqrt` keeps the precision: `sqrt(3.0f0^2 + 4.0f0^2)` is a `Float32`.
+"""))
+
+# ╔═╡ 06e3db98-e4bf-11f1-bec2-65abe9ad9a60
+md"""
+Because `+` now works for `Point`, so does every generic function built on it:
+"""
+
+# ╔═╡ 06e3dbea-e4bf-11f1-b97b-ad52c8d30923
+if @isdefined(Point)
+	try
+		sum([Point(1, 2), Point(3, 4), Point(5, 6)])
+	catch e
+		md"Define `Base.:+` for `Point` first."
+	end
+end
+
+# ╔═╡ 06e3dc42-e4bf-11f1-a3bb-4d308ecd741a
+md"""
+## Bonus — Custom display
+
+By default a point is shown as `Point{Float64}(3.0, 4.0)`. Add a method to `Base.show`
+so that it is shown as `(3.0, 4.0)` instead:
+
+```julia
+Base.show(io::IO, p::Point) = ...
+```
+
+Use `print(io, ...)` to write to `io`.
+"""
+
+# ╔═╡ 06e3dc6a-e4bf-11f1-b1b8-3559f327d2a7
+# Write your show method here
+
+# ╔═╡ 06e3dcf6-e4bf-11f1-92de-2bec030679a3
+let
+	if !@isdefined(Point)
+		func_not_defined(:Point)
+	else
+		try
+			s = sprint(show, Point(3.0, 4.0))
+			if s == "(3.0, 4.0)"
+				correct()
+			else
+				keep_working(md"`Point(3.0, 4.0)` should be shown as `(3.0, 4.0)`, but it is shown as `$(s)`.")
+			end
+		catch e
+			keep_working(md"Your code threw an error: `$(sprint(showerror, e))`")
+		end
+	end
+end
+
+# ╔═╡ 06e48ac0-e4bf-11f1-b80a-bdf1900de652
+answer_box(hint(md"""
+```julia
+Base.show(io::IO, p::Point) = print(io, "(", p.x, ", ", p.y, ")")
+```
+Now `Point(3.0, 4.0)` is shown as `(3.0, 4.0)` everywhere: in Pluto, in the REPL, and inside arrays.
+"""))
 
 # ╔═╡ 00000000-0000-0000-0000-000000000001
 PLUTO_PROJECT_TOML_CONTENTS = """
 [deps]
+LinearAlgebra = "37e2e46d-f89d-539d-b4ee-838fcccc9c8e"
 PlutoTeachingTools = "661c6b06-c737-4d37-b85c-46df65de6f69"
 PlutoUI = "7f904dfe-b85e-4ff6-b463-dae2292396a8"
 
@@ -72,7 +318,7 @@ PLUTO_MANIFEST_TOML_CONTENTS = """
 
 julia_version = "1.13.4"
 manifest_format = "2.1"
-project_hash = "fa0b80b9ef5d4fb168114e8c54f0e4effdb3184e"
+project_hash = "ebd79791a570d8b0b4c9674b3d93744189256252"
 
 [[deps.AbstractPlutoDingetjes]]
 git-tree-sha1 = "e71ee7b4aa06b045259a7d6101e1cb45ad140bce"
@@ -408,12 +654,30 @@ uuid = "23338594-aafe-5451-b93e-139f81909106"
 """
 
 # ╔═╡ Cell order:
-# ╠═49b22138-e351-11f1-bc29-19b0fa8de4fd
-# ╠═49b2214c-e351-11f1-9163-9dd9938bb675
-# ╠═49b22156-e351-11f1-b408-cffc29b4a54a
-# ╠═49b22156-e351-11f1-8795-f301955c39d5
-# ╠═49b22160-e351-11f1-8d7b-7b599958581f
-# ╠═49b2216a-e351-11f1-b7b3-c78b48d9eadd
-# ╠═49b2216a-e351-11f1-8174-07f9b1fddcef
+# ╟─06e1d8b6-e4bf-11f1-940a-818092992fdf
+# ╠═06e30150-e4bf-11f1-8a44-bfd57b645253
+# ╟─06e3d410-e4bf-11f1-beb6-cd6cb50e4d01
+# ╟─06e3d47c-e4bf-11f1-b040-1340406d9068
+# ╠═06e3d4c2-e4bf-11f1-a08f-49fe3e312512
+# ╟─06e3d558-e4bf-11f1-ab55-e7385acc7957
+# ╠═06e3d58a-e4bf-11f1-91d0-8956f986cdb4
+# ╟─06e3d634-e4bf-11f1-b8f3-77836a91918a
+# ╟─06e3d68e-e4bf-11f1-afdf-1bee2dc901ab
+# ╟─06e3d71a-e4bf-11f1-96ae-8b9e853ca8fe
+# ╠═06e3d760-e4bf-11f1-bf05-99a2514b64a2
+# ╠═06e3d792-e4bf-11f1-8b55-7f19457efa12
+# ╟─06e3d896-e4bf-11f1-a1a8-ab277d160193
+# ╟─06e3d904-e4bf-11f1-8840-4150bb40450e
+# ╠═06e3d954-e4bf-11f1-8f74-1f59cf1d4ab4
+# ╟─06e3da08-e4bf-11f1-b60d-39d77b69f511
+# ╠═06e3da30-e4bf-11f1-938e-17a26a55fcba
+# ╟─06e3daee-e4bf-11f1-9dd8-9ddd50f6da50
+# ╟─06e3db70-e4bf-11f1-8e85-05611059f4dd
+# ╟─06e3db98-e4bf-11f1-bec2-65abe9ad9a60
+# ╠═06e3dbea-e4bf-11f1-b97b-ad52c8d30923
+# ╟─06e3dc42-e4bf-11f1-a3bb-4d308ecd741a
+# ╠═06e3dc6a-e4bf-11f1-b1b8-3559f327d2a7
+# ╟─06e3dcf6-e4bf-11f1-92de-2bec030679a3
+# ╟─06e48ac0-e4bf-11f1-b80a-bdf1900de652
 # ╟─00000000-0000-0000-0000-000000000001
 # ╟─00000000-0000-0000-0000-000000000002

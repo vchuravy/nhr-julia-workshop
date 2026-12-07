@@ -16,80 +16,378 @@
 using Markdown
 using InteractiveUtils
 
-# ╔═╡ 49b125d0-e351-11f1-b3ff-afd7f4201647
+# ╔═╡ 1fa1e340-e4c0-11f1-91a7-1737fbb950c1
 using PlutoUI, PlutoTeachingTools
 
-# ╔═╡ 49b125ba-e351-11f1-a98f-d76d7f5efebd
+# ╔═╡ 1fa2470e-e4c0-11f1-8f9b-f9144c03df59
+using BenchmarkTools, ProfileCanvas
+
+# ╔═╡ 1fa153e4-e4c0-11f1-8b3e-e3dfd41db288
 md"""
 # 4. Writing fast code
 
-How Julia compiles your code, benchmarking, type stability, and profiling.
+How Julia turns your code into machine code, how to measure performance with benchmarks and profiles, and the most common reasons why code is slow: type instabilities, global variables, allocations and memory layout.
 """
 
-# ╔═╡ 49b125d0-e351-11f1-a337-475496b30115
+# ╔═╡ 1fa246b4-e4c0-11f1-be30-d330fb5c7ac6
 PlutoUI.TableOfContents(; depth = 3)
 
-# ╔═╡ 49b125da-e351-11f1-8311-9b2e43b790ea
+# ╔═╡ 1fa246e6-e4c0-11f1-8f22-9f36c76d9e65
 ChooseDisplayMode()
 
-# ╔═╡ 49b125e4-e351-11f1-acee-c321a738be51
+# ╔═╡ 1fa2476a-e4c0-11f1-91e7-8763d99119ec
 md"""
 ## How Julia runs your code
 
-!!! warning "🚧 Under construction"
+Julia is compiled *just ahead of time*. The first time you call a function with a new combination of **argument types**, Julia
+
+1. **lowers** your code to a simpler form,
+2. runs **type inference** to work out the type of every variable,
+3. generates **LLVM IR** and then **native machine code**, specialized for exactly those argument types,
+4. caches the result. Later calls with the same types go straight to the machine code.
+
+This is why the first call of a function is slow (it includes compilation) and the following calls are fast.
+
+!!! note "Key idea"
+    If type inference can determine the types of all variables, Julia generates code that is as fast as C.
+    If it cannot, Julia must check types at run time, which is much slower.
+
+You can look at every stage yourself with `@code_lowered`, `@code_typed`, `@code_warntype`, `@code_llvm` and `@code_native`.
 """
 
-# ╔═╡ 49b125e4-e351-11f1-ad15-81b6815ed023
-md"""
-## Benchmarking with BenchmarkTools.jl
+# ╔═╡ 1fa24798-e4c0-11f1-af07-6b449fe004fe
+function mysum(X)
+    acc = 0
+    for x in X
+        acc += x
+    end
+    return acc
+end
 
-!!! warning "🚧 Under construction"
+# ╔═╡ 1fa247ae-e4c0-11f1-961e-ddfe49b9a831
+@code_typed mysum([1, 2, 3])
+
+# ╔═╡ 1fa247c2-e4c0-11f1-92b0-0f77e9d4aa78
+@code_typed mysum([1.0, 2.0, 3.0])
+
+# ╔═╡ 1fa2481c-e4c0-11f1-b72f-5fe1c1a879de
+md"""
+The same source code gives two different compiled methods. For a `Vector{Int}` everything is an `Int`.
+For a `Vector{Float64}` the accumulator starts as the integer `0` and becomes a `Float64` in the loop,
+so the compiler infers `Union{Float64, Int64}` for `acc`. We come back to this under *type stability*.
+
+## Benchmarking
+
+!!! note
+    1. Premature optimization is the root of all evil.
+    2. If you don't measure, you won't improve.
+
+[BenchmarkTools.jl](https://github.com/JuliaCI/BenchmarkTools.jl) runs your code many times and reports statistics:
+
+- `@btime expr` prints the minimum time and the allocations,
+- `@benchmark expr` shows the full distribution,
+- `@belapsed expr` returns the minimum time in seconds, for use in your own code.
+
+Interpolate global variables into the benchmark with `$`, for example `@benchmark mysum($data)`.
+Otherwise you also measure the cost of accessing a global variable.
 """
 
-# ╔═╡ 49b125ee-e351-11f1-beca-0d704277dd06
+# ╔═╡ 1fa24830-e4c0-11f1-837f-0f6aae8ef0c7
+data = rand(10^5);
+
+# ╔═╡ 1fa24844-e4c0-11f1-b658-99842502c1a6
+@benchmark mysum($data) seconds = 1
+
+# ╔═╡ 1fa24862-e4c0-11f1-83a8-db8e470cc4d9
 md"""
+### Caveats of micro-benchmarks
+
+Benchmarking very cheap expressions is hard. Compare three ways of timing `sin(a) + b`:
+"""
+
+# ╔═╡ 1fa24876-e4c0-11f1-9b24-8541bfaf6502
+begin
+    a = 3.0
+    b = 4.0
+end;
+
+# ╔═╡ 1fa248b2-e4c0-11f1-91a8-c36a7229b9c1
+let
+    t_global = @belapsed sin(a) + b seconds = 1
+    t_interp = @belapsed sin($a) + $b seconds = 1
+    t_ref = @belapsed sin($(Ref(a))[]) + $(Ref(b))[] seconds = 1
+    ns(t) = string(round(t * 1e9; digits = 2), " ns")
+    md"""
+    | Expression | Minimum time |
+    |---|---|
+    | `sin(a) + b` (globals) | $(ns(t_global)) |
+    | `sin($a) + $b` (interpolated) | $(ns(t_interp)) |
+    | `sin($(Ref(a))[]) + $(Ref(b))[]` (hidden behind a `Ref`) | $(ns(t_ref)) |
+    """
+end
+
+# ╔═╡ 1fa248ee-e4c0-11f1-bef1-8b6fa7ac7dd9
+md"""
+- With globals we mostly measure the global variable lookup.
+- Interpolated values are compile-time constants for the benchmark. The compiler is allowed to compute `sin(3.0) + 4.0` once, at compile time (*constant folding*), and then the benchmark measures nothing.
+- Hiding the values behind a `Ref` makes sure the actual computation is measured.
+
+!!! warning
+    Be suspicious of benchmarks that take less than a nanosecond, or whose time does not grow with the problem size.
+
+For functions that modify their input, such as `sort!`, use a fresh input for every evaluation:
+`@benchmark sort!(v) setup=(v = rand(1024)) evals=1`.
+
 ## Going fast nowhere
 
-!!! warning "🚧 Under construction"
+A simple function that counts to `N`. How fast is it?
 """
 
-# ╔═╡ 49b125f8-e351-11f1-98a7-c50cc0c5786d
+# ╔═╡ 1fa2490c-e4c0-11f1-9e20-c51fb1dee2c7
+function count_up(N)
+    acc = 0
+    for i in 1:N
+        acc += 1
+    end
+    return acc
+end
+
+# ╔═╡ 1fa2493e-e4c0-11f1-b324-a17ea94963bc
+let
+    t_small = @belapsed count_up($(Ref(10))[]) seconds = 1
+    t_large = @belapsed count_up($(Ref(10^9))[]) seconds = 1
+    md"""
+    | `N` | Minimum time |
+    |---|---|
+    | 10 | $(round(t_small * 1e9; digits = 2)) ns |
+    | 1 000 000 000 | $(round(t_large * 1e9; digits = 2)) ns |
+
+    Counting to a billion takes as long as counting to ten? That would be a CPU running at many PHz.
+    """
+end
+
+# ╔═╡ 1fa24952-e4c0-11f1-9179-af1cfef05189
 md"""
+Let's look at the code that actually runs:
+"""
+
+# ╔═╡ 1fa24970-e4c0-11f1-81f7-5f51a6bbfa0e
+with_terminal() do
+    @code_llvm debuginfo = :none count_up(10)
+end
+
+# ╔═╡ 1fa249a2-e4c0-11f1-a150-cfc40007a625
+md"""
+!!! note "Conclusion"
+    There is no loop left. LLVM recognized that the loop computes `acc = N` (for `N > 0`) and replaced it.
+    Our benchmark measured a constant-time function, not a billion additions.
+
+    Always check that you measure what you think you measure. Reading `@code_llvm` or `@code_native` output is a useful skill,
+    even if you only skim it for loops (`br` instructions) and vector instructions (`<4 x double>`).
+
 ## Type stability
 
-!!! warning "🚧 Under construction"
+A function is **type-stable** if the types of all its variables, and of its return value, follow from the types of its arguments.
+`@code_warntype` shows the inferred types; problems are shown in red (`Union{…}` in yellow is often fine, `Any` is bad).
 """
 
-# ╔═╡ 49b12602-e351-11f1-89a2-a5643999fcab
+# ╔═╡ 1fa249b6-e4c0-11f1-b19e-53a2975088e2
+with_terminal() do
+    @code_warntype mysum(data)
+end
+
+# ╔═╡ 1fa249de-e4c0-11f1-a1e0-b7cb6059b7cf
 md"""
-## Allocations and memory layout
+The fix is to start with a zero of the right type: `acc = zero(eltype(X))`. You will do this in the exercise.
 
-!!! warning "🚧 Under construction"
+### Global variables
+
+The most common type instability is using a non-constant global variable inside a function.
+Its value, and therefore its type, can change at any time, so the compiler cannot assume anything about it.
 """
 
-# ╔═╡ 49b12602-e351-11f1-b352-a9abe5b62523
+# ╔═╡ 1fa24a42-e4c0-11f1-bd65-9f11653fc0ee
+begin
+    scale = 2.0          # non-constant global
+    const SCALE = 2.0    # constant global
+
+    function sum_scaled_global(xs)
+        acc = 0.0
+        for x in xs
+            acc += x * scale
+        end
+        return acc
+    end
+
+    function sum_scaled_const(xs)
+        acc = 0.0
+        for x in xs
+            acc += x * SCALE
+        end
+        return acc
+    end
+
+    function sum_scaled_arg(xs, s)
+        acc = 0.0
+        for x in xs
+            acc += x * s
+        end
+        return acc
+    end
+end;
+
+# ╔═╡ 1fa24a74-e4c0-11f1-bcf0-597b3224f2db
+let
+    t1 = @belapsed sum_scaled_global($data) seconds = 1
+    t2 = @belapsed sum_scaled_const($data) seconds = 1
+    t3 = @belapsed sum_scaled_arg($data, $scale) seconds = 1
+    ms(t) = string(round(t * 1e3; digits = 3), " ms")
+    md"""
+    | Version | Time | Slowdown |
+    |---|---|---|
+    | non-constant global `scale` | $(ms(t1)) | $(round(t1 / t3; digits = 1))× |
+    | `const SCALE` | $(ms(t2)) | $(round(t2 / t3; digits = 1))× |
+    | passed as an argument | $(ms(t3)) | 1× |
+    """
+end
+
+# ╔═╡ 1fa24ab0-e4c0-11f1-be9e-ef138bc33b7c
+md"""
+!!! tip "Tools"
+    - `@code_warntype f(args...)`: one function at a time.
+    - [JET.jl](https://github.com/aviatesk/JET.jl): `@report_opt f(args...)` finds type instabilities in all called functions.
+    - [Cthulhu.jl](https://github.com/JuliaDebug/Cthulhu.jl): `@descend f(args...)` lets you walk through inferred code interactively.
+
+## Memory: allocations and layout
+
+### Column-major storage
+
+Julia stores matrices **column by column** (like Fortran, unlike C and NumPy).
+`A[1,1], A[2,1], A[3,1]` are next to each other in memory, `A[1,1], A[1,2]` are not.
+The CPU loads memory in cache lines of 64 bytes, so the **inner loop should run over the first index**.
+"""
+
+# ╔═╡ 1fa24af6-e4c0-11f1-82d0-45583b11b405
+begin
+    function matadd_rows!(C, A, B)
+        m, n = size(A)
+        for i in 1:m          # outer loop over rows
+            for j in 1:n      # inner loop jumps between columns
+                C[i, j] = A[i, j] + B[i, j]
+            end
+        end
+        return C
+    end
+
+    function matadd_cols!(C, A, B)
+        m, n = size(A)
+        for j in 1:n          # outer loop over columns
+            for i in 1:m      # inner loop walks through memory
+                C[i, j] = A[i, j] + B[i, j]
+            end
+        end
+        return C
+    end
+end;
+
+# ╔═╡ 1fa24b28-e4c0-11f1-a3af-3bdd435ccff3
+let
+    n = 2000
+    A, B, C = rand(n, n), rand(n, n), zeros(n, n)
+    t_rows = @belapsed matadd_rows!($C, $A, $B) seconds = 1
+    t_cols = @belapsed matadd_cols!($C, $A, $B) seconds = 1
+    md"""
+    | Loop order (n = $n) | Time |
+    |---|---|
+    | row by row (`matadd_rows!`) | $(round(t_rows * 1e3; digits = 2)) ms |
+    | column by column (`matadd_cols!`) | $(round(t_cols * 1e3; digits = 2)) ms |
+    """
+end
+
+# ╔═╡ 1fa24b46-e4c0-11f1-94f8-c9a87887d690
+md"""
+### Allocations
+
+Creating a new array allocates memory, and the garbage collector later has to free it.
+In hot loops, write into **pre-allocated** arrays with in-place operations (`.=`, functions ending in `!`).
+"""
+
+# ╔═╡ 1fa24b70-e4c0-11f1-833c-1d684634e6b1
+let
+    x, y = rand(1000), rand(1000)
+    z = similar(x)
+    md"""
+    | Expression | Bytes allocated |
+    |---|---|
+    | `z = x .+ y` (new array) | $(@ballocated $x .+ $y) |
+    | `z .= x .+ y` (in place) | $(@ballocated $z .= $x .+ $y) |
+    """
+end
+
+# ╔═╡ 1fa24b96-e4c0-11f1-aad5-a36a54b02b1f
 md"""
 ## Profiling
 
-!!! warning "🚧 Under construction"
+Benchmarks tell you *how fast* something is, a profiler tells you *where the time goes*.
+Julia's profiler is a **sampling** profiler: every millisecond it records the call stack of the running code.
+
+`@profview` (from [ProfileCanvas.jl](https://github.com/pfitzseb/ProfileCanvas.jl); built into the VS Code Julia extension) shows the result as a flame graph:
+the width of a bar is the share of samples spent in that function, bars below a function are the functions it calls.
+Click on a bar to zoom in.
 """
 
-# ╔═╡ 49b1260c-e351-11f1-9bfc-d5a658d04447
+# ╔═╡ 1fa24bc8-e4c0-11f1-a67d-e528de65b4ad
+function profile_test(n)
+    for i in 1:n
+        A = randn(100, 100, 20)
+        m = maximum(A)
+        Am = mapslices(sum, A; dims = 2)
+        B = A[:, :, 5]
+        Bsort = mapslices(sort, B; dims = 1)
+        b = rand(100)
+        C = B .* b
+    end
+end
+
+# ╔═╡ 1fa24be6-e4c0-11f1-a160-e3eee4964f03
+begin
+    profile_test(1)  # run once so that compilation does not show up in the profile
+    @profview profile_test(20)
+end
+
+# ╔═╡ 1fa29a56-e4c0-11f1-a494-bb30970c604f
 md"""
+!!! tip
+    - Run the code once before profiling, otherwise you profile the compiler.
+    - `@profview_allocs f()` shows **where memory is allocated** instead of where time is spent.
+    - Profile a realistic workload, not a micro-benchmark.
+
 ## Performance checklist
 
-!!! warning "🚧 Under construction"
+1. **Measure first.** Profile to find the hot spots, benchmark them with BenchmarkTools.
+2. **Put performance-critical code in functions**, not in global scope.
+3. **Avoid non-constant global variables.** Pass values as arguments or declare them `const`.
+4. **Write type-stable code.** Check with `@code_warntype` or JET.jl. Initialise accumulators with `zero(T)` / `one(T)`.
+5. **Use concrete types in struct fields** (`x::Float64` or a type parameter, not `x::Real` or no type).
+6. **Avoid unnecessary allocations.** Pre-allocate outputs, use in-place operations (`.=`, `mul!`), use views (`@views`) for slices.
+7. **Access arrays in memory order**: the inner loop over the first index.
+
+More in the [Performance Tips](https://docs.julialang.org/en/v1/manual/performance-tips/) of the Julia manual.
 """
 
 # ╔═╡ 00000000-0000-0000-0000-000000000001
 PLUTO_PROJECT_TOML_CONTENTS = """
 [deps]
+BenchmarkTools = "6e4b80f9-dd63-53aa-95a3-0cdb28fa8baf"
 PlutoTeachingTools = "661c6b06-c737-4d37-b85c-46df65de6f69"
 PlutoUI = "7f904dfe-b85e-4ff6-b463-dae2292396a8"
+ProfileCanvas = "efd6af41-a80b-495e-886c-e51b0c7d77a3"
 
 [compat]
+BenchmarkTools = "~1.8.0"
 PlutoTeachingTools = "~0.5.0"
 PlutoUI = "~0.7.83"
+ProfileCanvas = "~0.1.7"
 """
 
 # ╔═╡ 00000000-0000-0000-0000-000000000002
@@ -98,7 +396,7 @@ PLUTO_MANIFEST_TOML_CONTENTS = """
 
 julia_version = "1.13.4"
 manifest_format = "2.1"
-project_hash = "fa0b80b9ef5d4fb168114e8c54f0e4effdb3184e"
+project_hash = "b1f621701bfd2f3c0480da14d5c01b03e5d0bfdd"
 
 [[deps.AbstractPlutoDingetjes]]
 git-tree-sha1 = "e71ee7b4aa06b045259a7d6101e1cb45ad140bce"
@@ -118,6 +416,13 @@ version = "1.11.0"
 uuid = "2a0f44e3-6c83-55bd-87e4-b1978d98bd5f"
 version = "1.11.0"
 
+[[deps.BenchmarkTools]]
+deps = ["Compat", "JSON", "Logging", "PrecompileTools", "Printf", "Profile", "Statistics", "UUIDs"]
+git-tree-sha1 = "9670d3febc2b6da60a0ae57846ba74670290653f"
+registries = "General"
+uuid = "6e4b80f9-dd63-53aa-95a3-0cdb28fa8baf"
+version = "1.8.0"
+
 [[deps.ColorTypes]]
 deps = ["FixedPointNumbers", "Random"]
 git-tree-sha1 = "af523e59de94de05b9b367a2ca4d63233aacd222"
@@ -128,6 +433,17 @@ weakdeps = ["StyledStrings"]
 
     [deps.ColorTypes.extensions]
     StyledStringsExt = "StyledStrings"
+
+[[deps.Compat]]
+deps = ["TOML", "UUIDs"]
+git-tree-sha1 = "9d8a54ce4b17aa5bdce0ea5c34bc5e7c340d16ad"
+registries = "General"
+uuid = "34da2185-b29b-5c13-b0c7-acf172513d20"
+version = "4.18.1"
+weakdeps = ["Dates", "LinearAlgebra"]
+
+    [deps.Compat.extensions]
+    CompatLinearAlgebraExt = "LinearAlgebra"
 
 [[deps.CompilerSupportLibraries_jll]]
 deps = ["Artifacts", "Libdl"]
@@ -201,6 +517,21 @@ registries = "General"
 uuid = "692b3bcd-3c85-4b1f-b108-f13ce0eb3210"
 version = "1.8.0"
 
+[[deps.JSON]]
+deps = ["Dates", "Logging", "Parsers", "PrecompileTools", "StructUtils", "UUIDs", "Unicode"]
+git-tree-sha1 = "06d90f699285d055e34f0b014636a75a17ff2252"
+registries = "General"
+uuid = "682c06a0-de6a-54ab-a142-c8b1cf79cde6"
+version = "1.13.4"
+
+    [deps.JSON.extensions]
+    JSONArrowExt = ["ArrowTypes"]
+    JSONSerializationExt = ["Serialization"]
+
+    [deps.JSON.weakdeps]
+    ArrowTypes = "31f734f8-188a-4ce0-8406-c8a06bd891cd"
+    Serialization = "9e88b42a-f829-5b0c-bbe9-9e923198166b"
+
 [[deps.JpegTurbo_jll]]
 deps = ["Artifacts", "JLLWrappers", "Libdl"]
 git-tree-sha1 = "e06b451acfb1c6fa5ea753b5042207226271f455"
@@ -247,6 +578,16 @@ version = "1.0.0"
 deps = ["Artifacts", "CompilerSupportLibraries_jll", "LibSSH2_jll", "Libdl", "OpenSSL_jll", "Zlib_jll", "Zstd_jll", "nghttp2_jll"]
 uuid = "deac9b47-8bc7-5906-a0fe-35ac56dc84c0"
 version = "8.22.0+0"
+
+[[deps.LibGit2]]
+deps = ["LibGit2_jll", "NetworkOptions", "Printf", "SHA"]
+uuid = "76f85450-5226-5b5a-8eaa-529ad045b433"
+version = "1.11.0"
+
+[[deps.LibGit2_jll]]
+deps = ["Artifacts", "CompilerSupportLibraries_jll", "LibSSH2_jll", "Libdl", "OpenSSL_jll", "PCRE2_jll", "Zlib_jll"]
+uuid = "e37daf67-58a4-590a-8e99-b0245dd2ffc5"
+version = "1.9.7+0"
 
 [[deps.LibSSH2_jll]]
 deps = ["Artifacts", "CompilerSupportLibraries_jll", "Libdl", "OpenSSL_jll", "Zlib_jll"]
@@ -307,6 +648,27 @@ registries = "General"
 uuid = "bac558e1-5e72-5ebc-8fee-abe8a469f55d"
 version = "2.0.3"
 
+[[deps.PCRE2_jll]]
+deps = ["Artifacts", "Libdl"]
+uuid = "efcefdf7-47ab-520b-bdef-62a2eaa19f15"
+version = "10.47.0+0"
+
+[[deps.Parsers]]
+deps = ["Dates", "PrecompileTools"]
+git-tree-sha1 = "e5ae52d1f4f19a9591d615cb0f1ef8d415b40933"
+registries = "General"
+uuid = "69de0a69-1ddd-5017-9359-2bf0b02dc9f0"
+version = "3.0.6"
+
+[[deps.Pkg]]
+deps = ["Artifacts", "Dates", "Downloads", "FileWatching", "LibGit2", "Libdl", "Logging", "Markdown", "Printf", "Random", "SHA", "TOML", "Tar", "UUIDs", "Zstd_jll", "p7zip_jll"]
+uuid = "44cfe95a-1eb2-52ea-b672-e2afdf69b78f"
+version = "1.13.0"
+weakdeps = ["REPL"]
+
+    [deps.Pkg.extensions]
+    REPLExt = "REPL"
+
 [[deps.PlutoTeachingTools]]
 deps = ["Downloads", "HypertextLiteral", "Latexify", "Markdown", "PlutoUI"]
 git-tree-sha1 = "5d103af2482cccf2d9737c365a2d53af0597df95"
@@ -321,6 +683,13 @@ registries = "General"
 uuid = "7f904dfe-b85e-4ff6-b463-dae2292396a8"
 version = "0.7.83"
 
+[[deps.PrecompileTools]]
+deps = ["Preferences"]
+git-tree-sha1 = "1e697ad6f68af89cd3651bbe9b4a7b5d800adf5a"
+registries = "General"
+uuid = "aea7be01-6a6a-4083-8856-8a6e6704d82a"
+version = "1.4.0"
+
 [[deps.Preferences]]
 deps = ["TOML"]
 git-tree-sha1 = "aef1987d90dcc2e2cbd919ad10b2d25bcce4f418"
@@ -331,6 +700,23 @@ version = "1.6.1"
 [[deps.Printf]]
 deps = ["Unicode"]
 uuid = "de0858da-6303-5e67-8744-51eddeeeb8d7"
+version = "1.11.0"
+
+[[deps.Profile]]
+deps = ["StyledStrings"]
+uuid = "9abbd945-dff8-562f-b5e8-e1ebf5ef1b79"
+version = "1.11.0"
+
+[[deps.ProfileCanvas]]
+deps = ["Base64", "JSON", "Pkg", "Profile", "REPL"]
+git-tree-sha1 = "990016fb1508b0726a70039f39569720d054c78d"
+registries = "General"
+uuid = "efd6af41-a80b-495e-886c-e51b0c7d77a3"
+version = "0.1.7"
+
+[[deps.REPL]]
+deps = ["Base64", "Dates", "FileWatching", "InteractiveUtils", "JuliaSyntaxHighlighting", "Markdown", "Sockets", "StyledStrings", "Unicode"]
+uuid = "3fa0cd96-eef1-5676-8a61-b3b8758bbffb"
 version = "1.11.0"
 
 [[deps.Random]]
@@ -359,6 +745,10 @@ version = "1.0.0"
 uuid = "9e88b42a-f829-5b0c-bbe9-9e923198166b"
 version = "1.11.0"
 
+[[deps.Sockets]]
+uuid = "6462fe0b-24de-5631-8697-dd941f90decc"
+version = "1.11.0"
+
 [[deps.Statistics]]
 deps = ["LinearAlgebra"]
 git-tree-sha1 = "e2b53ce13a53367e96601081e33d34746b571bad"
@@ -372,6 +762,29 @@ version = "1.11.5"
     [deps.Statistics.weakdeps]
     SparseArrays = "2f01184e-e22b-5df5-ae63-d93ebab69eaf"
 
+[[deps.StructUtils]]
+deps = ["Dates", "UUIDs"]
+git-tree-sha1 = "d9cfc07e1d1a8985aa9d03870d642b5d7ab2cf33"
+registries = "General"
+uuid = "ec057cc2-7a8d-4b58-b3b3-92acb9f63b42"
+version = "2.12.1"
+
+    [deps.StructUtils.extensions]
+    StructUtilsDBInterfaceExt = ["DBInterface", "Tables"]
+    StructUtilsDataFramesExt = ["DataFrames"]
+    StructUtilsLazilyInitializedFieldsExt = ["LazilyInitializedFields"]
+    StructUtilsMeasurementsExt = ["Measurements"]
+    StructUtilsStaticArraysCoreExt = ["StaticArraysCore"]
+    StructUtilsTablesExt = ["Tables"]
+
+    [deps.StructUtils.weakdeps]
+    DBInterface = "a10d1c49-ce27-4219-8d33-6db1a4562965"
+    DataFrames = "a93c6f00-e57d-5684-b7b6-d8193f3e46c0"
+    LazilyInitializedFields = "0e77f7df-68c5-4e49-93ce-4cd80f5598bf"
+    Measurements = "eff96d63-e80a-5855-80a2-b1b0885c5ab7"
+    StaticArraysCore = "1e83bf80-4336-4d27-bf5d-d5a4f845583c"
+    Tables = "bd369af6-aec1-5ad0-b16a-f7cc5008161c"
+
 [[deps.StyledStrings]]
 uuid = "f489334b-da3d-4c2e-b8f0-e476e12c162b"
 version = "1.11.0"
@@ -380,6 +793,11 @@ version = "1.11.0"
 deps = ["Dates"]
 uuid = "fa267f1f-6049-4f14-aa54-33bafae1ed76"
 version = "1.0.3"
+
+[[deps.Tar]]
+deps = ["ArgTools", "SHA"]
+uuid = "a4e569a6-e804-4fa4-b0f3-eef7a1d5b13e"
+version = "1.10.0"
 
 [[deps.Test]]
 deps = ["InteractiveUtils", "Logging", "Random", "Serialization"]
@@ -428,22 +846,50 @@ deps = ["Artifacts", "CompilerSupportLibraries_jll", "Libdl"]
 uuid = "8e850ede-7688-5339-a07c-302acd2aaf8d"
 version = "1.70.0+0"
 
+[[deps.p7zip_jll]]
+deps = ["Artifacts", "CompilerSupportLibraries_jll", "Libdl"]
+uuid = "3f19e933-33d8-53b3-aaab-bd5110c3b7a0"
+version = "17.8.5+0"
+
 [registries.General]
 url = "https://github.com/JuliaRegistries/General.git"
 uuid = "23338594-aafe-5451-b93e-139f81909106"
 """
 
 # ╔═╡ Cell order:
-# ╠═49b125ba-e351-11f1-a98f-d76d7f5efebd
-# ╠═49b125d0-e351-11f1-b3ff-afd7f4201647
-# ╠═49b125d0-e351-11f1-a337-475496b30115
-# ╠═49b125da-e351-11f1-8311-9b2e43b790ea
-# ╠═49b125e4-e351-11f1-acee-c321a738be51
-# ╠═49b125e4-e351-11f1-ad15-81b6815ed023
-# ╠═49b125ee-e351-11f1-beca-0d704277dd06
-# ╠═49b125f8-e351-11f1-98a7-c50cc0c5786d
-# ╠═49b12602-e351-11f1-89a2-a5643999fcab
-# ╠═49b12602-e351-11f1-b352-a9abe5b62523
-# ╠═49b1260c-e351-11f1-9bfc-d5a658d04447
+# ╟─1fa153e4-e4c0-11f1-8b3e-e3dfd41db288
+# ╠═1fa1e340-e4c0-11f1-91a7-1737fbb950c1
+# ╟─1fa246b4-e4c0-11f1-be30-d330fb5c7ac6
+# ╟─1fa246e6-e4c0-11f1-8f22-9f36c76d9e65
+# ╠═1fa2470e-e4c0-11f1-8f9b-f9144c03df59
+# ╟─1fa2476a-e4c0-11f1-91e7-8763d99119ec
+# ╠═1fa24798-e4c0-11f1-af07-6b449fe004fe
+# ╠═1fa247ae-e4c0-11f1-961e-ddfe49b9a831
+# ╠═1fa247c2-e4c0-11f1-92b0-0f77e9d4aa78
+# ╟─1fa2481c-e4c0-11f1-b72f-5fe1c1a879de
+# ╠═1fa24830-e4c0-11f1-837f-0f6aae8ef0c7
+# ╠═1fa24844-e4c0-11f1-b658-99842502c1a6
+# ╟─1fa24862-e4c0-11f1-83a8-db8e470cc4d9
+# ╠═1fa24876-e4c0-11f1-9b24-8541bfaf6502
+# ╟─1fa248b2-e4c0-11f1-91a8-c36a7229b9c1
+# ╟─1fa248ee-e4c0-11f1-bef1-8b6fa7ac7dd9
+# ╠═1fa2490c-e4c0-11f1-9e20-c51fb1dee2c7
+# ╟─1fa2493e-e4c0-11f1-b324-a17ea94963bc
+# ╟─1fa24952-e4c0-11f1-9179-af1cfef05189
+# ╠═1fa24970-e4c0-11f1-81f7-5f51a6bbfa0e
+# ╟─1fa249a2-e4c0-11f1-a150-cfc40007a625
+# ╠═1fa249b6-e4c0-11f1-b19e-53a2975088e2
+# ╟─1fa249de-e4c0-11f1-a1e0-b7cb6059b7cf
+# ╠═1fa24a42-e4c0-11f1-bd65-9f11653fc0ee
+# ╟─1fa24a74-e4c0-11f1-bcf0-597b3224f2db
+# ╟─1fa24ab0-e4c0-11f1-be9e-ef138bc33b7c
+# ╠═1fa24af6-e4c0-11f1-82d0-45583b11b405
+# ╟─1fa24b28-e4c0-11f1-a3af-3bdd435ccff3
+# ╟─1fa24b46-e4c0-11f1-94f8-c9a87887d690
+# ╟─1fa24b70-e4c0-11f1-833c-1d684634e6b1
+# ╟─1fa24b96-e4c0-11f1-aad5-a36a54b02b1f
+# ╠═1fa24bc8-e4c0-11f1-a67d-e528de65b4ad
+# ╠═1fa24be6-e4c0-11f1-a160-e3eee4964f03
+# ╟─1fa29a56-e4c0-11f1-a494-bb30970c604f
 # ╟─00000000-0000-0000-0000-000000000001
 # ╟─00000000-0000-0000-0000-000000000002

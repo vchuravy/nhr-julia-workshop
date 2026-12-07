@@ -16,52 +16,303 @@
 using Markdown
 using InteractiveUtils
 
-# ╔═╡ 49b232d6-e351-11f1-9c28-3defc57bdec3
+# ╔═╡ 211c0b2e-e4c0-11f1-854c-e78d9ca2f1f5
 using PlutoUI, PlutoTeachingTools
 
-# ╔═╡ 49b232cc-e351-11f1-869c-6562ce9dd064
+# ╔═╡ 211c81b2-e4c0-11f1-99a7-313e35527141
+using BenchmarkTools
+
+# ╔═╡ 211b76a0-e4c0-11f1-93d9-d7296183b95a
 md"""
 # Exercise 4: Writing fast code
 
-Find and fix type instabilities, then benchmark the difference.
+A function is *type-stable* if the compiler can determine the types of all local variables and of the return value
+from the types of the inputs alone. Type-unstable code forces Julia to check types at run time, which is slow.
 
-Work through the parts in order. The check boxes below each part tell you whether your solution is correct.
+In this exercise you find and fix type instabilities, and (bonus) make a matrix loop cache-friendly.
+Each part has a check cell that tells you when your solution is correct.
 """
 
-# ╔═╡ 49b232e0-e351-11f1-b6c1-33abfd51f6e2
+# ╔═╡ 211c8144-e4c0-11f1-bcda-1d8936c1f386
 PlutoUI.TableOfContents(; depth = 3)
 
-# ╔═╡ 49b232ea-e351-11f1-b37c-8fa7c96e9bd2
+# ╔═╡ 211c818a-e4c0-11f1-9f11-097c21c47656
 ChooseDisplayMode()
 
-# ╔═╡ 49b232f6-e351-11f1-ba90-fb8386f8fe00
+# ╔═╡ 211c81da-e4c0-11f1-bdaa-1928c130809b
 md"""
-## Part 1 — Fixing a type-unstable sum
+## Warm-up: spot the difference
 
-!!! warning "🚧 Under construction"
+`baz` returns a different type depending on a random number; `bar` always returns a `Float64`.
+`Base.return_types` shows what the compiler infers for the return value.
 """
 
-# ╔═╡ 49b232fe-e351-11f1-a485-873484b76e7e
-md"""
-## Part 2 — Newton's square root
+# ╔═╡ 211c8216-e4c0-11f1-ae09-3382bcf9b846
+function baz()
+    s = rand()
+    if s > 2 / 3
+        return 0.666667   # Float64
+    elseif s > 1 / 3
+        return 1 // 3     # Rational{Int64}
+    else
+        return 0          # Int64
+    end
+end
 
-!!! warning "🚧 Under construction"
+# ╔═╡ 211c8248-e4c0-11f1-ba46-17e6141ffc6e
+function bar()
+    s = rand()
+    if s > 2 / 3
+        return 0.666667
+    elseif s > 1 / 3
+        return 0.333333
+    else
+        return 0.0
+    end
+end
+
+# ╔═╡ 211c825a-e4c0-11f1-a0c3-27f7d609af6b
+Base.return_types(baz), Base.return_types(bar)
+
+# ╔═╡ 211c8284-e4c0-11f1-8a81-2f76aefc5f96
+let
+    t_baz = @belapsed baz() seconds = 0.5
+    t_bar = @belapsed bar() seconds = 0.5
+    md"""
+    | Function | Inferred return type | Time |
+    |---|---|---|
+    | `baz` | $(only(Base.return_types(baz))) | $(round(t_baz * 1e9; digits = 1)) ns |
+    | `bar` | $(only(Base.return_types(bar))) | $(round(t_bar * 1e9; digits = 1)) ns |
+    """
+end
+
+# ╔═╡ 211c82b6-e4c0-11f1-9f6c-199cc91cff28
+md"""
+## Part 1: Fixing `my_sum`
+
+`my_sum` is type-unstable: the accumulator `output` starts as the integer `0`,
+but for an array of `Float64` it becomes a `Float64` in the loop.
+
+1. Look at the output of `@code_warntype` below. Which variable is not a concrete type?
+2. Write a fixed version called `my_sum2`. Start the accumulator with `zero(eltype(A))`,
+   the zero of the element type of `A`.
+3. Optional: compare both with `@benchmark my_sum($x)` and `@benchmark my_sum2($x)` for `x = rand(10^6)`.
 """
 
-# ╔═╡ 49b23308-e351-11f1-a031-7f0cf388e2dc
-md"""
-## Bonus — Cache-friendly loops
+# ╔═╡ 211c82de-e4c0-11f1-afea-5ba755bd6874
+function my_sum(A)
+    output = 0
+    for x in A
+        output += x
+    end
+    return output
+end
 
-!!! warning "🚧 Under construction"
+# ╔═╡ 211c82fe-e4c0-11f1-8269-1777abbf8997
+with_terminal() do
+    @code_warntype my_sum(rand(10))
+end
+
+# ╔═╡ 211c8310-e4c0-11f1-a9a8-45b4f0758ef5
+# Write my_sum2 here
+
+# ╔═╡ 211c836a-e4c0-11f1-8bf8-a7c2a1ae1c88
+let
+    if !@isdefined(my_sum2)
+        func_not_defined(:my_sum2)
+    else
+        try
+            A = rand(100)
+            result = my_sum2(A)
+            result32 = my_sum2(rand(Float32, 100))
+            if !(result ≈ sum(A))
+                keep_working(md"`my_sum2(A)` should give the same result as `sum(A)`.")
+            elseif !(result isa Float64)
+                keep_working(md"`my_sum2` should return a `Float64` for a `Vector{Float64}`, but returned a `$(typeof(result))`. Check how you initialise the accumulator.")
+            elseif !(result32 isa Float32)
+                keep_working(md"`my_sum2` should return a `Float32` for a `Vector{Float32}`, but returned a `$(typeof(result32))`. Use `zero(eltype(A))` instead of a fixed `0.0`.")
+            elseif Base.return_types(my_sum2, (Vector{Float64},)) != [Float64]
+                keep_working(md"`my_sum2` gives the right answer, but the compiler still cannot infer a `Float64` return type. Check `@code_warntype my_sum2(rand(10))`.")
+            else
+                correct()
+            end
+        catch e
+            keep_working(md"Your function threw an error: `$(sprint(showerror, e))`")
+        end
+    end
+end
+
+# ╔═╡ 211c83a6-e4c0-11f1-84b7-79c5fd90814f
+answer_box(hint(md"""
+```julia
+function my_sum2(A)
+    output = zero(eltype(A))   # Float64 for a Vector{Float64}, Float32 for a Vector{Float32}, …
+    for x in A
+        output += x
+    end
+    return output
+end
+```
+
+`@code_warntype my_sum(rand(10))` shows `output::Union{Float64, Int64}`.
+After the fix, `output` is inferred as `Float64`.
+"""))
+
+# ╔═╡ 211c8400-e4c0-11f1-9ef9-1badd2570866
+md"""
+## Part 2: Newton's square root
+
+Newton's method computes ``\sqrt{x}`` by repeating ``y \leftarrow \frac{1}{2}\left(y + \frac{x}{y}\right)``.
+The function below has the same bug as `my_sum`: `output` starts as the integer `1`, whatever the type of `x`.
+
+```julia
+function my_sqrt(x)
+    output = 1
+    for i in 1:1000
+        output = 0.5 * (output + x / output)
+    end
+    output
+end
+```
+
+Write a type-stable `my_sqrt(x)` such that `my_sqrt(2.0) ≈ sqrt(2.0)` and `my_sqrt(2.0f0)` returns a `Float32`.
+
+!!! hint
+    There is a second, more hidden problem: `0.5` is a `Float64` literal. What is the type of `0.5 * 1.0f0`?
 """
+
+# ╔═╡ 211c8414-e4c0-11f1-bfdf-b75da7e2aa3a
+# Write my_sqrt here
+
+# ╔═╡ 211c8466-e4c0-11f1-b614-c594f588a19a
+let
+    if !@isdefined(my_sqrt)
+        func_not_defined(:my_sqrt)
+    else
+        try
+            r64 = my_sqrt(2.0)
+            r32 = my_sqrt(2.0f0)
+            if !(r64 ≈ sqrt(2.0))
+                keep_working(md"`my_sqrt(2.0)` should be approximately `sqrt(2.0)`.")
+            elseif !(r32 isa Float32)
+                keep_working(md"`my_sqrt(2.0f0)` should return a `Float32`, not a `$(typeof(r32))`.")
+            elseif Base.return_types(my_sqrt, (Float64,)) != [Float64] || Base.return_types(my_sqrt, (Float32,)) != [Float32]
+                keep_working(md"The result has the right type, but the compiler cannot infer it. Check `@code_warntype my_sqrt(2.0)`.")
+            else
+                correct()
+            end
+        catch e
+            keep_working(md"Your function threw an error: `$(sprint(showerror, e))`")
+        end
+    end
+end
+
+# ╔═╡ 211c84a0-e4c0-11f1-9a45-d9eb7dca7597
+answer_box(hint(md"""
+```julia
+function my_sqrt(x)
+    output = one(x)                       # same type as x
+    for i in 1:1000
+        output = (output + x / output) / 2  # dividing by the integer 2 keeps the type
+    end
+    output
+end
+```
+
+`one(x)` is the number one in the type of `x`. With `0.5 * (…)` a `Float32` input would be promoted to `Float64`.
+"""))
+
+# ╔═╡ 211c84c6-e4c0-11f1-8247-eb96367fb4b2
+md"""
+## Bonus: Cache-friendly matrix sum
+
+Julia stores matrices **column by column**: `A[1,1], A[2,1], A[3,1], …` are next to each other in memory.
+`sum_rowfirst` walks through the matrix row by row, so each step of the inner loop jumps over a whole column.
+
+Write `sum_colfirst(A)` that gives the same result but with the loops swapped:
+the **outer** loop over the columns `j`, the **inner** loop over the rows `i`.
+Then look at the timing table below.
+"""
+
+# ╔═╡ 211c84f8-e4c0-11f1-958b-ad34887d698c
+function sum_rowfirst(A)
+    acc = zero(eltype(A))
+    m, n = size(A)
+    for i in 1:m
+        for j in 1:n
+            acc += A[i, j]
+        end
+    end
+    return acc
+end
+
+# ╔═╡ 211c850e-e4c0-11f1-bc27-af2198902147
+# Write sum_colfirst here
+
+# ╔═╡ 211c854a-e4c0-11f1-8610-771ca8adc863
+let
+    if !@isdefined(sum_colfirst)
+        func_not_defined(:sum_colfirst)
+    else
+        try
+            A = rand(50, 60)
+            result = sum_colfirst(A)
+            if !(result ≈ sum(A))
+                keep_working(md"`sum_colfirst(A)` should give the same result as `sum(A)`.")
+            else
+                correct()
+            end
+        catch e
+            keep_working(md"Your function threw an error: `$(sprint(showerror, e))`")
+        end
+    end
+end
+
+# ╔═╡ 211c8586-e4c0-11f1-a64f-0b219aa25d4f
+let
+    A = rand(2000, 2000)
+    t_row = @belapsed sum_rowfirst($A) seconds = 1
+    t_col = try
+        @isdefined(sum_colfirst) ? @belapsed(sum_colfirst($A), seconds = 1) : NaN
+    catch
+        NaN
+    end
+    md"""
+    | Loop order | Time | Speedup |
+    |---|---|---|
+    | `sum_rowfirst` (inner loop over columns) | $(round(t_row * 1e3; digits = 2)) ms | 1× |
+    | `sum_colfirst` (inner loop over rows) | $(round(t_col * 1e3; digits = 2)) ms | $(round(t_row / t_col; digits = 1))× |
+    """
+end
+
+# ╔═╡ 211cdb80-e4c0-11f1-ac91-ddb6911fc67d
+answer_box(hint(md"""
+```julia
+function sum_colfirst(A)
+    acc = zero(eltype(A))
+    m, n = size(A)
+    for j in 1:n
+        for i in 1:m
+            acc += A[i, j]
+        end
+    end
+    return acc
+end
+```
+
+The inner loop now reads `A[1,j], A[2,j], …, A[m,j]`, which are next to each other in memory.
+The CPU loads them in cache lines of 64 bytes (8 `Float64` values) and can use SIMD instructions.
+"""))
 
 # ╔═╡ 00000000-0000-0000-0000-000000000001
 PLUTO_PROJECT_TOML_CONTENTS = """
 [deps]
+BenchmarkTools = "6e4b80f9-dd63-53aa-95a3-0cdb28fa8baf"
 PlutoTeachingTools = "661c6b06-c737-4d37-b85c-46df65de6f69"
 PlutoUI = "7f904dfe-b85e-4ff6-b463-dae2292396a8"
 
 [compat]
+BenchmarkTools = "~1.8.0"
 PlutoTeachingTools = "~0.5.0"
 PlutoUI = "~0.7.83"
 """
@@ -72,7 +323,7 @@ PLUTO_MANIFEST_TOML_CONTENTS = """
 
 julia_version = "1.13.4"
 manifest_format = "2.1"
-project_hash = "fa0b80b9ef5d4fb168114e8c54f0e4effdb3184e"
+project_hash = "002a67137c8fde2530431878036f156226a86dae"
 
 [[deps.AbstractPlutoDingetjes]]
 git-tree-sha1 = "e71ee7b4aa06b045259a7d6101e1cb45ad140bce"
@@ -92,6 +343,13 @@ version = "1.11.0"
 uuid = "2a0f44e3-6c83-55bd-87e4-b1978d98bd5f"
 version = "1.11.0"
 
+[[deps.BenchmarkTools]]
+deps = ["Compat", "JSON", "Logging", "PrecompileTools", "Printf", "Profile", "Statistics", "UUIDs"]
+git-tree-sha1 = "9670d3febc2b6da60a0ae57846ba74670290653f"
+registries = "General"
+uuid = "6e4b80f9-dd63-53aa-95a3-0cdb28fa8baf"
+version = "1.8.0"
+
 [[deps.ColorTypes]]
 deps = ["FixedPointNumbers", "Random"]
 git-tree-sha1 = "af523e59de94de05b9b367a2ca4d63233aacd222"
@@ -102,6 +360,17 @@ weakdeps = ["StyledStrings"]
 
     [deps.ColorTypes.extensions]
     StyledStringsExt = "StyledStrings"
+
+[[deps.Compat]]
+deps = ["TOML", "UUIDs"]
+git-tree-sha1 = "9d8a54ce4b17aa5bdce0ea5c34bc5e7c340d16ad"
+registries = "General"
+uuid = "34da2185-b29b-5c13-b0c7-acf172513d20"
+version = "4.18.1"
+weakdeps = ["Dates", "LinearAlgebra"]
+
+    [deps.Compat.extensions]
+    CompatLinearAlgebraExt = "LinearAlgebra"
 
 [[deps.CompilerSupportLibraries_jll]]
 deps = ["Artifacts", "Libdl"]
@@ -174,6 +443,21 @@ git-tree-sha1 = "7204148362dafe5fe6a273f855b8ccbe4df8173e"
 registries = "General"
 uuid = "692b3bcd-3c85-4b1f-b108-f13ce0eb3210"
 version = "1.8.0"
+
+[[deps.JSON]]
+deps = ["Dates", "Logging", "Parsers", "PrecompileTools", "StructUtils", "UUIDs", "Unicode"]
+git-tree-sha1 = "06d90f699285d055e34f0b014636a75a17ff2252"
+registries = "General"
+uuid = "682c06a0-de6a-54ab-a142-c8b1cf79cde6"
+version = "1.13.4"
+
+    [deps.JSON.extensions]
+    JSONArrowExt = ["ArrowTypes"]
+    JSONSerializationExt = ["Serialization"]
+
+    [deps.JSON.weakdeps]
+    ArrowTypes = "31f734f8-188a-4ce0-8406-c8a06bd891cd"
+    Serialization = "9e88b42a-f829-5b0c-bbe9-9e923198166b"
 
 [[deps.JpegTurbo_jll]]
 deps = ["Artifacts", "JLLWrappers", "Libdl"]
@@ -281,6 +565,13 @@ registries = "General"
 uuid = "bac558e1-5e72-5ebc-8fee-abe8a469f55d"
 version = "2.0.3"
 
+[[deps.Parsers]]
+deps = ["Dates", "PrecompileTools"]
+git-tree-sha1 = "e5ae52d1f4f19a9591d615cb0f1ef8d415b40933"
+registries = "General"
+uuid = "69de0a69-1ddd-5017-9359-2bf0b02dc9f0"
+version = "3.0.6"
+
 [[deps.PlutoTeachingTools]]
 deps = ["Downloads", "HypertextLiteral", "Latexify", "Markdown", "PlutoUI"]
 git-tree-sha1 = "5d103af2482cccf2d9737c365a2d53af0597df95"
@@ -295,6 +586,13 @@ registries = "General"
 uuid = "7f904dfe-b85e-4ff6-b463-dae2292396a8"
 version = "0.7.83"
 
+[[deps.PrecompileTools]]
+deps = ["Preferences"]
+git-tree-sha1 = "1e697ad6f68af89cd3651bbe9b4a7b5d800adf5a"
+registries = "General"
+uuid = "aea7be01-6a6a-4083-8856-8a6e6704d82a"
+version = "1.4.0"
+
 [[deps.Preferences]]
 deps = ["TOML"]
 git-tree-sha1 = "aef1987d90dcc2e2cbd919ad10b2d25bcce4f418"
@@ -305,6 +603,11 @@ version = "1.6.1"
 [[deps.Printf]]
 deps = ["Unicode"]
 uuid = "de0858da-6303-5e67-8744-51eddeeeb8d7"
+version = "1.11.0"
+
+[[deps.Profile]]
+deps = ["StyledStrings"]
+uuid = "9abbd945-dff8-562f-b5e8-e1ebf5ef1b79"
 version = "1.11.0"
 
 [[deps.Random]]
@@ -345,6 +648,29 @@ version = "1.11.5"
 
     [deps.Statistics.weakdeps]
     SparseArrays = "2f01184e-e22b-5df5-ae63-d93ebab69eaf"
+
+[[deps.StructUtils]]
+deps = ["Dates", "UUIDs"]
+git-tree-sha1 = "d9cfc07e1d1a8985aa9d03870d642b5d7ab2cf33"
+registries = "General"
+uuid = "ec057cc2-7a8d-4b58-b3b3-92acb9f63b42"
+version = "2.12.1"
+
+    [deps.StructUtils.extensions]
+    StructUtilsDBInterfaceExt = ["DBInterface", "Tables"]
+    StructUtilsDataFramesExt = ["DataFrames"]
+    StructUtilsLazilyInitializedFieldsExt = ["LazilyInitializedFields"]
+    StructUtilsMeasurementsExt = ["Measurements"]
+    StructUtilsStaticArraysCoreExt = ["StaticArraysCore"]
+    StructUtilsTablesExt = ["Tables"]
+
+    [deps.StructUtils.weakdeps]
+    DBInterface = "a10d1c49-ce27-4219-8d33-6db1a4562965"
+    DataFrames = "a93c6f00-e57d-5684-b7b6-d8193f3e46c0"
+    LazilyInitializedFields = "0e77f7df-68c5-4e49-93ce-4cd80f5598bf"
+    Measurements = "eff96d63-e80a-5855-80a2-b1b0885c5ab7"
+    StaticArraysCore = "1e83bf80-4336-4d27-bf5d-d5a4f845583c"
+    Tables = "bd369af6-aec1-5ad0-b16a-f7cc5008161c"
 
 [[deps.StyledStrings]]
 uuid = "f489334b-da3d-4c2e-b8f0-e476e12c162b"
@@ -408,12 +734,31 @@ uuid = "23338594-aafe-5451-b93e-139f81909106"
 """
 
 # ╔═╡ Cell order:
-# ╠═49b232cc-e351-11f1-869c-6562ce9dd064
-# ╠═49b232d6-e351-11f1-9c28-3defc57bdec3
-# ╠═49b232e0-e351-11f1-b6c1-33abfd51f6e2
-# ╠═49b232ea-e351-11f1-b37c-8fa7c96e9bd2
-# ╠═49b232f6-e351-11f1-ba90-fb8386f8fe00
-# ╠═49b232fe-e351-11f1-a485-873484b76e7e
-# ╠═49b23308-e351-11f1-a031-7f0cf388e2dc
+# ╟─211b76a0-e4c0-11f1-93d9-d7296183b95a
+# ╠═211c0b2e-e4c0-11f1-854c-e78d9ca2f1f5
+# ╟─211c8144-e4c0-11f1-bcda-1d8936c1f386
+# ╟─211c818a-e4c0-11f1-9f11-097c21c47656
+# ╠═211c81b2-e4c0-11f1-99a7-313e35527141
+# ╟─211c81da-e4c0-11f1-bdaa-1928c130809b
+# ╠═211c8216-e4c0-11f1-ae09-3382bcf9b846
+# ╠═211c8248-e4c0-11f1-ba46-17e6141ffc6e
+# ╠═211c825a-e4c0-11f1-a0c3-27f7d609af6b
+# ╟─211c8284-e4c0-11f1-8a81-2f76aefc5f96
+# ╟─211c82b6-e4c0-11f1-9f6c-199cc91cff28
+# ╠═211c82de-e4c0-11f1-afea-5ba755bd6874
+# ╠═211c82fe-e4c0-11f1-8269-1777abbf8997
+# ╠═211c8310-e4c0-11f1-a9a8-45b4f0758ef5
+# ╟─211c836a-e4c0-11f1-8bf8-a7c2a1ae1c88
+# ╟─211c83a6-e4c0-11f1-84b7-79c5fd90814f
+# ╟─211c8400-e4c0-11f1-9ef9-1badd2570866
+# ╠═211c8414-e4c0-11f1-bfdf-b75da7e2aa3a
+# ╟─211c8466-e4c0-11f1-b614-c594f588a19a
+# ╟─211c84a0-e4c0-11f1-9a45-d9eb7dca7597
+# ╟─211c84c6-e4c0-11f1-8247-eb96367fb4b2
+# ╠═211c84f8-e4c0-11f1-958b-ad34887d698c
+# ╠═211c850e-e4c0-11f1-bc27-af2198902147
+# ╟─211c854a-e4c0-11f1-8610-771ca8adc863
+# ╟─211c8586-e4c0-11f1-a64f-0b219aa25d4f
+# ╟─211cdb80-e4c0-11f1-ac91-ddb6911fc67d
 # ╟─00000000-0000-0000-0000-000000000001
 # ╟─00000000-0000-0000-0000-000000000002

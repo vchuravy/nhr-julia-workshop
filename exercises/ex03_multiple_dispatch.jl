@@ -32,6 +32,18 @@ Work through the parts in order. The box below each part tells you whether your 
 If you are stuck, open the hint.
 """
 
+# ╔═╡ 7378df4e-f322-11f1-9083-3d496c1c038f
+begin
+	# Helpers for the checker messages below.
+	as_code(x) = Markdown.Code(string(x))
+	error_md(err, lead) = Markdown.MD([
+		Markdown.parse(lead).content;
+		# Pluto shows types as Main.var"workspace#4".Paper; drop that prefix
+		Markdown.Code("", replace(sprint(showerror, err), r"Main\.var\"workspace#\d+\"\." => ""))
+	])
+	error_feedback(err, lead) = keep_working(error_md(err, lead))
+end
+
 # ╔═╡ 06e3d410-e4bf-11f1-beb6-cd6cb50e4d01
 PlutoUI.TableOfContents(; depth = 3)
 
@@ -67,11 +79,17 @@ let
 				keep_working(md"`my_abs(3.0)` should equal `3.0`.")
 			elseif !(my_abs(3 + 4im) ≈ 5.0)
 				keep_working(md"`my_abs(3 + 4im)` should equal `5.0`.")
+			elseif which(my_abs, Tuple{Int}) === which(my_abs, Tuple{Complex{Int}})
+				almost(md"""
+				The results are right, but **one method** handles both real and complex numbers.
+				Write two methods, `my_abs(x::Real)` and `my_abs(z::Complex)`, and let dispatch
+				choose between them instead of checking the type with `isa` or `if`.
+				""")
 			else
 				correct()
 			end
 		catch e
-			keep_working(md"Your function threw an error: `$(sprint(showerror, e))`")
+			error_feedback(e, "Your function threw an error:")
 		end
 	end
 end
@@ -90,7 +108,8 @@ md"""
 ## Part 2 — Rock–paper–scissors
 
 In the lecture we started the game. The shapes are defined for you below.
-Define the function `play` so that it returns:
+`Rock()` creates a *value* of type `Rock`. Define the function `play` so that, called with two shapes
+like `play(Paper(), Rock())`, it returns:
 
 | Combination | Result |
 |---|---|
@@ -98,7 +117,7 @@ Define the function `play` so that it returns:
 | Paper vs Rock | `"Paper wins"` |
 | Scissors vs Paper | `"Scissors wins"` |
 | Same vs Same | `"Tie, try again"` |
-| Reversed order | the same result, e.g. `play(Rock, Paper) == "Paper wins"` |
+| Reversed order | the same result, e.g. `play(Rock(), Paper()) == "Paper wins"` |
 
 !!! note "Question"
     There are 9 combinations. Can you use dispatch so that you need only **5** methods?
@@ -121,19 +140,19 @@ let
 		func_not_defined(:play)
 	else
 		try
-			if !(play(Paper, Scissors) == "Scissors wins")
-				keep_working(md"`play(Paper, Scissors)` should return `\"Scissors wins\"`.")
-			elseif !(play(Scissors, Paper) == "Scissors wins")
-				keep_working(md"`play(Scissors, Paper)` should return `\"Scissors wins\"`.")
-			elseif !(play(Rock, Paper) == "Paper wins")
-				keep_working(md"`play(Rock, Paper)` should return `\"Paper wins\"`.")
-			elseif !(play(Paper, Rock) == "Paper wins")
-				keep_working(md"`play(Paper, Rock)` should return `\"Paper wins\"`.")
-			elseif !(play(Rock, Scissors) == "Rock wins")
-				keep_working(md"`play(Rock, Scissors)` should return `\"Rock wins\"`.")
-			elseif !(play(Scissors, Rock) == "Rock wins")
-				keep_working(md"`play(Scissors, Rock)` should return `\"Rock wins\"`.")
-			elseif !all(play(S, S) == "Tie, try again" for S in (Rock, Paper, Scissors))
+			if !(play(Paper(), Scissors()) == "Scissors wins")
+				keep_working(md"`play(Paper(), Scissors())` should return `\"Scissors wins\"`.")
+			elseif !(play(Scissors(), Paper()) == "Scissors wins")
+				keep_working(md"`play(Scissors(), Paper())` should return `\"Scissors wins\"`.")
+			elseif !(play(Rock(), Paper()) == "Paper wins")
+				keep_working(md"`play(Rock(), Paper())` should return `\"Paper wins\"`.")
+			elseif !(play(Paper(), Rock()) == "Paper wins")
+				keep_working(md"`play(Paper(), Rock())` should return `\"Paper wins\"`.")
+			elseif !(play(Rock(), Scissors()) == "Rock wins")
+				keep_working(md"`play(Rock(), Scissors())` should return `\"Rock wins\"`.")
+			elseif !(play(Scissors(), Rock()) == "Rock wins")
+				keep_working(md"`play(Scissors(), Rock())` should return `\"Rock wins\"`.")
+			elseif !all(play(S, S) == "Tie, try again" for S in (Rock(), Paper(), Scissors()))
 				keep_working(md"Two equal shapes should return `\"Tie, try again\"`.")
 			elseif length(methods(play)) > 5
 				almost(md"All outcomes are correct! But you defined **$(length(methods(play))) methods**. Can you get it down to 5? Think about symmetry and one method for all ties.")
@@ -142,9 +161,9 @@ let
 			end
 		catch e
 			if e isa MethodError
-				keep_working(md"`play` has no method for some combination: `$(sprint(showerror, e))`")
+				error_feedback(e, "`play` has no method for some combination:")
 			else
-				keep_working(md"Your function threw an error: `$(sprint(showerror, e))`")
+				error_feedback(e, "Your function threw an error:")
 			end
 		end
 	end
@@ -153,11 +172,11 @@ end
 # ╔═╡ 06e3d904-e4bf-11f1-8840-4150bb40450e
 answer_box(hint(md"""
 ```julia
-play(::Type{Paper}, ::Type{Rock})     = "Paper wins"
-play(::Type{Paper}, ::Type{Scissors}) = "Scissors wins"
-play(::Type{Rock},  ::Type{Scissors}) = "Rock wins"
-play(::Type{T},     ::Type{T}) where {T <: Shape} = "Tie, try again"
-play(a::Type{<:Shape}, b::Type{<:Shape}) = play(b, a)  # symmetry
+play(::Paper, ::Rock)     = "Paper wins"
+play(::Paper, ::Scissors) = "Scissors wins"
+play(::Rock,  ::Scissors) = "Rock wins"
+play(::T, ::T) where {T <: Shape} = "Tie, try again"
+play(a::Shape, b::Shape) = play(b, a)  # symmetry
 ```
 Three winning rules, one rule for all ties, and one rule that swaps the arguments.
 The more specific methods win over the generic swap rule.
@@ -166,7 +185,7 @@ The more specific methods win over the generic swap rule.
 # ╔═╡ 06e3d954-e4bf-11f1-8f74-1f59cf1d4ab4
 if @isdefined(play)
 	try
-		play(Scissors, rand([Scissors, Paper, Rock]))
+		play(Scissors(), rand([Scissors(), Paper(), Rock()]))
 	catch e
 		md"`play` is not complete yet."
 	end
@@ -216,12 +235,12 @@ let
 			elseif !(norm(p) ≈ 5.0)
 				keep_working(md"`norm(Point(3, 4))` should be `5.0`.")
 			elseif !(norm(q) isa Float32)
-				keep_working(md"`norm(Point(3.0f0, 4.0f0))` should return a `Float32`, got a `$(typeof(norm(q)))`.")
+				keep_working(md"`norm(Point(3.0f0, 4.0f0))` should return a `Float32`, got a $(as_code(typeof(norm(q)))).")
 			else
 				correct()
 			end
 		catch e
-			keep_working(md"Your code threw an error: `$(sprint(showerror, e))`")
+			error_feedback(e, "Your code threw an error:")
 		end
 	end
 end
@@ -284,10 +303,10 @@ let
 			if s == "(3.0, 4.0)"
 				correct()
 			else
-				keep_working(md"`Point(3.0, 4.0)` should be shown as `(3.0, 4.0)`, but it is shown as `$(s)`.")
+				keep_working(md"`Point(3.0, 4.0)` should be shown as `(3.0, 4.0)`, but it is shown as $(as_code(s)).")
 			end
 		catch e
-			keep_working(md"Your code threw an error: `$(sprint(showerror, e))`")
+			error_feedback(e, "Your code threw an error:")
 		end
 	end
 end
@@ -656,6 +675,7 @@ uuid = "23338594-aafe-5451-b93e-139f81909106"
 # ╔═╡ Cell order:
 # ╟─06e1d8b6-e4bf-11f1-940a-818092992fdf
 # ╠═06e30150-e4bf-11f1-8a44-bfd57b645253
+# ╟─7378df4e-f322-11f1-9083-3d496c1c038f
 # ╟─06e3d410-e4bf-11f1-beb6-cd6cb50e4d01
 # ╟─06e3d47c-e4bf-11f1-b040-1340406d9068
 # ╠═06e3d4c2-e4bf-11f1-a08f-49fe3e312512

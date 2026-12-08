@@ -95,7 +95,8 @@ md"""
 _Based on Mosè Giordano's blog post "[Rock–paper–scissors game in less than 10 lines of code](https://giordano.github.io/blog/2017-11-03-rock-paper-scissors)"._
 
 We define an abstract type `Shape` and one (empty) concrete type per shape.
-A rule of the game is a method of `play` for a pair of shapes.
+`Rock()` creates a value of type `Rock`. A rule of the game is a method of `play` for a pair of shapes:
+the signature names the *types*, and we call it with *values*.
 """
 
 # ╔═╡ bb71279c-e4be-11f1-bab3-450c508e370c
@@ -105,21 +106,56 @@ begin
 	struct Paper    <: Shape end
 	struct Scissors <: Shape end
 
-	play(::Type{Paper}, ::Type{Rock}) = "Paper wins"
-	play(::Type{T}, ::Type{T}) where {T <: Shape} = "Tie, try again"
+	play(::Paper, ::Rock) = "Paper wins"
+	play(::T, ::T) where {T <: Shape} = "Tie, try again"
 end
 
 # ╔═╡ bb7127b0-e4be-11f1-b9b2-1d2ccea16db6
-play(Paper, Rock), play(Scissors, Scissors)
+play(Paper(), Rock()), play(Scissors(), Scissors())
 
 # ╔═╡ bb7127e2-e4be-11f1-9f52-3f5de7d47107
 md"""
 Julia chose the method from the types of *both* arguments, without any `if` statements.
-`play(Rock, Paper)` has no matching method yet (try it!). You will complete the game, including
+`play(Rock(), Paper())` has no matching method yet (try it!). You will complete the game, including
 the symmetry `play(a, b) == play(b, a)`, in the exercise.
 
 Unlike object-oriented languages, methods do not *belong* to a class. Anyone can add a method
 to any function for any combination of types, including types and functions from other packages.
+"""
+
+# ╔═╡ 73da8190-f322-11f1-9c22-9ff18d99c7e9
+md"""
+### Ambiguous methods
+
+Julia calls the **most specific** matching method. Sometimes no method is more specific than all the others:
+"""
+
+# ╔═╡ 73dad53c-f322-11f1-ad43-f7f4546643d9
+begin
+	combine(x::Int, y) = "the first argument is an Int"
+	combine(x, y::Int) = "the second argument is an Int"
+end
+
+# ╔═╡ 73dad56e-f322-11f1-86be-b5149b9a03dd
+try
+	combine(1, 2)
+catch err
+	Text(sprint(showerror, err))
+end
+
+# ╔═╡ 73dad582-f322-11f1-9fb3-3d22e0e77ca8
+md"""
+Both methods match `combine(1, 2)` and neither is more specific, so Julia refuses to guess.
+The error message suggests the fix: a method for exactly the overlap,
+
+```julia
+combine(x::Int, y::Int) = "both arguments are Ints"
+```
+
+Rock–paper–scissors has no such problem: the tie rule `play(::T, ::T)` is more specific than a
+general rule `play(::Shape, ::Shape)`, so the tie rule wins whenever both shapes are the same.
+Ambiguities mostly appear when several packages add methods to the same function;
+`Test.detect_ambiguities` (or [Aqua.jl](https://github.com/JuliaTesting/Aqua.jl)) finds them.
 """
 
 # ╔═╡ bb712800-e4be-11f1-9460-edd7c5f7a5ee
@@ -629,6 +665,10 @@ uuid = "23338594-aafe-5451-b93e-139f81909106"
 # ╠═bb71279c-e4be-11f1-bab3-450c508e370c
 # ╠═bb7127b0-e4be-11f1-b9b2-1d2ccea16db6
 # ╟─bb7127e2-e4be-11f1-9f52-3f5de7d47107
+# ╟─73da8190-f322-11f1-9c22-9ff18d99c7e9
+# ╠═73dad53c-f322-11f1-ad43-f7f4546643d9
+# ╠═73dad56e-f322-11f1-86be-b5149b9a03dd
+# ╟─73dad582-f322-11f1-9fb3-3d22e0e77ca8
 # ╟─bb712800-e4be-11f1-9460-edd7c5f7a5ee
 # ╠═bb71281e-e4be-11f1-b80a-1b18fe604a7c
 # ╠═bb712832-e4be-11f1-a958-5741d4d89b84

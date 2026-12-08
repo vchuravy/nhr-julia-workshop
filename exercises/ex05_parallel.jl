@@ -32,6 +32,18 @@ Each part has a cell for your code, a checker below it, and a hidden solution. T
 results are **correct**; the timings are for you to explore.
 """
 
+# ╔═╡ 73bed65a-f322-11f1-a6f7-25b4ccba3507
+begin
+	# Helpers for the checker messages below.
+	as_code(x) = Markdown.Code(string(x))
+	error_md(err, lead) = Markdown.MD([
+		Markdown.parse(lead).content;
+		# Pluto shows types as Main.var"workspace#4".Paper; drop that prefix
+		Markdown.Code("", replace(sprint(showerror, err), r"Main\.var\"workspace#\d+\"\." => ""))
+	])
+	error_feedback(err, lead) = keep_working(error_md(err, lead))
+end
+
 # ╔═╡ ca4bbdf8-e4bf-11f1-8783-5db24b8bdc7f
 PlutoUI.TableOfContents(; depth = 3)
 
@@ -97,7 +109,7 @@ let
 				correct(md"Your estimate is $(est).")
 			end
 		catch err
-			keep_working(md"`monte_carlo_pi_parallel` threw an error: $(sprint(showerror, err))")
+			error_feedback(err, "`monte_carlo_pi_parallel` threw an error:")
 		end
 	end
 end
@@ -141,7 +153,7 @@ if @isdefined(monte_carlo_pi_parallel)
 		t_parallel = @elapsed monte_carlo_pi_parallel(N_time)
 		(serial = t_serial, parallel = t_parallel, speedup = t_serial / t_parallel)
 	catch err
-		md"Timing failed: $(sprint(showerror, err))"
+		error_md(err, "Timing failed:")
 	end
 else
 	md"Define `monte_carlo_pi_parallel` first."
@@ -189,7 +201,7 @@ let
 				correct()
 			end
 		catch err
-			keep_working(md"`tmap_chunked` threw an error: $(sprint(showerror, err))")
+			error_feedback(err, "`tmap_chunked` threw an error:")
 		end
 	end
 end
@@ -224,7 +236,7 @@ if @isdefined(tmap_chunked)
 		 tmap    = @elapsed(tmap(sin, xs)),
 		 chunked = @elapsed(tmap_chunked(sin, xs, 10_000)))
 	catch err
-		md"Timing failed: $(sprint(showerror, err))"
+		error_md(err, "Timing failed:")
 	end
 else
 	md"Define `tmap_chunked` first."
@@ -275,7 +287,7 @@ let
 			keep_working(md"`axpy_ka!` did not compute `Y .+ a .* X`. Did you update `Y[i]` in the kernel?")
 		end
 	catch err
-		keep_working(md"`axpy_ka!` threw an error: $(sprint(showerror, err))")
+		error_feedback(err, "`axpy_ka!` threw an error:")
 	end
 end
 
@@ -1157,6 +1169,7 @@ uuid = "23338594-aafe-5451-b93e-139f81909106"
 # ╔═╡ Cell order:
 # ╟─ca4a0ad0-e4bf-11f1-aa56-d9b15886fdc8
 # ╠═ca4ae5d6-e4bf-11f1-9a98-670ef329eb1b
+# ╟─73bed65a-f322-11f1-a6f7-25b4ccba3507
 # ╟─ca4bbdf8-e4bf-11f1-8783-5db24b8bdc7f
 # ╟─ca4bbe48-e4bf-11f1-98f0-6f4c86d78302
 # ╠═ca4bbe70-e4bf-11f1-9f1e-27153054638c
@@ -1167,7 +1180,7 @@ uuid = "23338594-aafe-5451-b93e-139f81909106"
 # ╟─ca4bbf74-e4bf-11f1-822d-49043c6db1fd
 # ╠═ca4bbf8a-e4bf-11f1-96f9-d92dd5672d98
 # ╠═ca4bbfe2-e4bf-11f1-b01e-3fa01f8b2dfd
-# ╠═ca4bc03c-e4bf-11f1-97b8-e76c6973597a
+# ╟─ca4bc03c-e4bf-11f1-97b8-e76c6973597a
 # ╟─ca4bc05a-e4bf-11f1-9874-1fbed325ccef
 # ╠═ca4bc06e-e4bf-11f1-b109-4fe7a745aa2e
 # ╠═ca4bc0aa-e4bf-11f1-8cc2-c30a9431cb4d
@@ -1176,13 +1189,13 @@ uuid = "23338594-aafe-5451-b93e-139f81909106"
 # ╟─ca4bc118-e4bf-11f1-b384-9d3948a18d20
 # ╠═ca4bc12c-e4bf-11f1-8cec-9908bb203055
 # ╠═ca4bc184-e4bf-11f1-8011-07c16d323cae
-# ╠═ca4bc1c2-e4bf-11f1-a527-759c87a9a79b
+# ╟─ca4bc1c2-e4bf-11f1-a527-759c87a9a79b
 # ╟─ca4bc1e0-e4bf-11f1-8a96-7939e9fbc755
 # ╠═ca4bc228-e4bf-11f1-8509-29a85027d879
 # ╟─ca4bc26c-e4bf-11f1-a1ae-c38f8ef4f398
 # ╠═ca4bc294-e4bf-11f1-97bc-71d10bdb1963
 # ╠═ca4bc2c6-e4bf-11f1-b3b1-1f9db19be926
 # ╠═ca4bc30c-e4bf-11f1-a2d6-4dc59289b02d
-# ╠═ca4c584c-e4bf-11f1-b461-75beff158bfa
+# ╟─ca4c584c-e4bf-11f1-b461-75beff158bfa
 # ╟─00000000-0000-0000-0000-000000000001
 # ╟─00000000-0000-0000-0000-000000000002

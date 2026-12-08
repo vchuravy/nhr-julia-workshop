@@ -33,6 +33,18 @@ In this exercise you find and fix type instabilities, and (bonus) make a matrix 
 Each part has a check cell that tells you when your solution is correct.
 """
 
+# ╔═╡ 73a97334-f322-11f1-a66b-513480453b62
+begin
+	# Helpers for the checker messages below.
+	as_code(x) = Markdown.Code(string(x))
+	error_md(err, lead) = Markdown.MD([
+		Markdown.parse(lead).content;
+		# Pluto shows types as Main.var"workspace#4".Paper; drop that prefix
+		Markdown.Code("", replace(sprint(showerror, err), r"Main\.var\"workspace#\d+\"\." => ""))
+	])
+	error_feedback(err, lead) = keep_working(error_md(err, lead))
+end
+
 # ╔═╡ 211c8144-e4c0-11f1-bcda-1d8936c1f386
 PlutoUI.TableOfContents(; depth = 3)
 
@@ -128,16 +140,16 @@ let
             if !(result ≈ sum(A))
                 keep_working(md"`my_sum2(A)` should give the same result as `sum(A)`.")
             elseif !(result isa Float64)
-                keep_working(md"`my_sum2` should return a `Float64` for a `Vector{Float64}`, but returned a `$(typeof(result))`. Check how you initialise the accumulator.")
+                keep_working(md"`my_sum2` should return a `Float64` for a `Vector{Float64}`, but returned a $(as_code(typeof(result))). Check how you initialise the accumulator.")
             elseif !(result32 isa Float32)
-                keep_working(md"`my_sum2` should return a `Float32` for a `Vector{Float32}`, but returned a `$(typeof(result32))`. Use `zero(eltype(A))` instead of a fixed `0.0`.")
+                keep_working(md"`my_sum2` should return a `Float32` for a `Vector{Float32}`, but returned a $(as_code(typeof(result32))). Use `zero(eltype(A))` instead of a fixed `0.0`.")
             elseif Base.return_types(my_sum2, (Vector{Float64},)) != [Float64]
                 keep_working(md"`my_sum2` gives the right answer, but the compiler still cannot infer a `Float64` return type. Check `@code_warntype my_sum2(rand(10))`.")
             else
                 correct()
             end
         catch e
-            keep_working(md"Your function threw an error: `$(sprint(showerror, e))`")
+            error_feedback(e, "Your function threw an error:")
         end
     end
 end
@@ -195,14 +207,14 @@ let
             if !(r64 ≈ sqrt(2.0))
                 keep_working(md"`my_sqrt(2.0)` should be approximately `sqrt(2.0)`.")
             elseif !(r32 isa Float32)
-                keep_working(md"`my_sqrt(2.0f0)` should return a `Float32`, not a `$(typeof(r32))`.")
+                keep_working(md"`my_sqrt(2.0f0)` should return a `Float32`, not a $(as_code(typeof(r32))).")
             elseif Base.return_types(my_sqrt, (Float64,)) != [Float64] || Base.return_types(my_sqrt, (Float32,)) != [Float32]
                 keep_working(md"The result has the right type, but the compiler cannot infer it. Check `@code_warntype my_sqrt(2.0)`.")
             else
                 correct()
             end
         catch e
-            keep_working(md"Your function threw an error: `$(sprint(showerror, e))`")
+            error_feedback(e, "Your function threw an error:")
         end
     end
 end
@@ -263,7 +275,7 @@ let
                 correct()
             end
         catch e
-            keep_working(md"Your function threw an error: `$(sprint(showerror, e))`")
+            error_feedback(e, "Your function threw an error:")
         end
     end
 end
@@ -736,6 +748,7 @@ uuid = "23338594-aafe-5451-b93e-139f81909106"
 # ╔═╡ Cell order:
 # ╟─211b76a0-e4c0-11f1-93d9-d7296183b95a
 # ╠═211c0b2e-e4c0-11f1-854c-e78d9ca2f1f5
+# ╟─73a97334-f322-11f1-a66b-513480453b62
 # ╟─211c8144-e4c0-11f1-bcda-1d8936c1f386
 # ╟─211c818a-e4c0-11f1-9f11-097c21c47656
 # ╠═211c81b2-e4c0-11f1-99a7-313e35527141

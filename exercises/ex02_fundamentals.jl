@@ -29,6 +29,18 @@ Each part has an empty cell where you write your answer, a cell that checks it, 
 Try it yourself first!
 """
 
+# ╔═╡ 735a9124-f322-11f1-bddf-0f40fd6206bb
+begin
+	# Helpers for the checker messages below.
+	as_code(x) = Markdown.Code(string(x))
+	error_md(err, lead) = Markdown.MD([
+		Markdown.parse(lead).content;
+		# Pluto shows types as Main.var"workspace#4".Paper; drop that prefix
+		Markdown.Code("", replace(sprint(showerror, err), r"Main\.var\"workspace#\d+\"\." => ""))
+	])
+	error_feedback(err, lead) = keep_working(error_md(err, lead))
+end
+
 # ╔═╡ 9470ef76-e4bf-11f1-8059-e14cd3fb9718
 PlutoUI.TableOfContents(; depth = 3)
 
@@ -61,7 +73,7 @@ let
 				correct()
 			end
 		catch e
-			keep_working(md"`circle_area` threw an error: $(sprint(showerror, e))")
+			error_feedback(e, "`circle_area` threw an error:")
 		end
 	end
 end
@@ -106,7 +118,7 @@ let
 				correct()
 			end
 		catch e
-			keep_working(md"`quadratic` threw an error: $(sprint(showerror, e))")
+			error_feedback(e, "`quadratic` threw an error:")
 		end
 	end
 end
@@ -199,7 +211,7 @@ let
 				correct()
 			end
 		catch e
-			keep_working(md"`clamp01` threw an error: $(sprint(showerror, e))")
+			error_feedback(e, "`clamp01` threw an error:")
 		end
 	end
 end
@@ -258,7 +270,7 @@ let
 				correct(md"Your estimate with a million darts: $(est)")
 			end
 		catch e
-			keep_working(md"`estimate_pi` threw an error: $(sprint(showerror, e))")
+			error_feedback(e, "`estimate_pi` threw an error:")
 		end
 	end
 end
@@ -676,6 +688,7 @@ uuid = "23338594-aafe-5451-b93e-139f81909106"
 # ╔═╡ Cell order:
 # ╟─946fbd24-e4bf-11f1-8289-1f5e254bbfc4
 # ╠═94706d14-e4bf-11f1-a1d1-4528d9a473ec
+# ╟─735a9124-f322-11f1-bddf-0f40fd6206bb
 # ╟─9470ef76-e4bf-11f1-8059-e14cd3fb9718
 # ╟─9470efbe-e4bf-11f1-ba1d-976bb86a1e5e
 # ╟─9470f004-e4bf-11f1-8893-b3efbc185e38
